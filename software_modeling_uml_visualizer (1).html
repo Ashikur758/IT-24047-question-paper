@@ -1,0 +1,3036 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Software Modeling – UML Visualizer</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS — LIGHT (DEFAULT) & DARK THEMES
+       Inspired by Stripe Docs, Linear & Vercel
+       ========================================================================== */
+    :root {
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --bg-stage: #FAFCFF;
+      --bg-code: #0F172A;
+      --dot-color: #CBD5E1;
+
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --text-code: #E2E8F0;
+
+      --accent: #2563EB;
+      --accent-hover: #1D4ED8;
+      --accent-soft: #EFF6FF;
+      --accent-border: #BFDBFE;
+
+      --emerald: #059669;
+      --emerald-soft: #ECFDF5;
+      --emerald-border: #A7F3D0;
+
+      --amber: #D97706;
+      --amber-soft: #FFFBEB;
+      --amber-border: #FDE68A;
+
+      --rose: #E11D48;
+      --rose-soft: #FFF1F2;
+      --rose-border: #FECDD3;
+
+      --indigo: #4F46E5;
+      --indigo-soft: #EEF2FF;
+      --indigo-border: #C7D2FE;
+
+      --svg-box-fill: #FFFFFF;
+      --svg-box-stroke: #334155;
+      --svg-line: #64748B;
+      --svg-text: #0F172A;
+      --svg-text-sub: #475569;
+      --svg-label-bg: #FFFFFF;
+
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-canvas: #0B1120;
+      --bg-surface: #111827;
+      --bg-subtle: #1E293B;
+      --bg-stage: #0D1526;
+      --bg-code: #070B14;
+      --dot-color: #1E293B;
+
+      --border: #1F2937;
+      --border-strong: #334155;
+
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --text-code: #E2E8F0;
+
+      --accent: #3B82F6;
+      --accent-hover: #60A5FA;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-border: rgba(59, 130, 246, 0.35);
+
+      --emerald: #10B981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --emerald-border: rgba(16, 185, 129, 0.35);
+
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(245, 158, 11, 0.35);
+
+      --rose: #F43F5E;
+      --rose-soft: rgba(244, 63, 94, 0.14);
+      --rose-border: rgba(244, 63, 94, 0.35);
+
+      --indigo: #818CF8;
+      --indigo-soft: rgba(129, 140, 248, 0.14);
+      --indigo-border: rgba(129, 140, 248, 0.35);
+
+      --svg-box-fill: #1E293B;
+      --svg-box-stroke: #64748B;
+      --svg-line: #94A3B8;
+      --svg-text: #F8FAFC;
+      --svg-text-sub: #CBD5E1;
+      --svg-label-bg: #0D1526;
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* ==========================================================================
+       STICKY TOP NAVIGATION BAR
+       ========================================================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--indigo));
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .course-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      letter-spacing: 0.02em;
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      box-shadow: var(--shadow-xs);
+      transition: all 0.15s ease;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      background: var(--bg-subtle);
+    }
+
+    /* ==========================================================================
+       APP SHELL: SIDEBAR + MAIN WORKSPACE
+       ========================================================================== */
+    .shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 24px 24px 60px;
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 84px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .sidebar-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      padding: 4px 10px 10px;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-size: 0.87rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .nav-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .nav-idx {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .nav-item.active .nav-idx {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .nav-tag {
+      margin-left: auto;
+      font-size: 0.67rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+    }
+
+    .sidebar-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 12px 6px;
+    }
+
+    .sidebar-meta {
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .sidebar-meta strong {
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 1024px) {
+      .shell {
+        grid-template-columns: 1fr;
+        gap: 18px;
+        padding: 16px 16px 48px;
+      }
+      .sidebar {
+        position: static;
+        padding: 10px;
+      }
+      .sidebar-label, .sidebar-divider, .sidebar-meta, .nav-tag {
+        display: none;
+      }
+      .nav-list {
+        flex-direction: row;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        gap: 6px;
+      }
+      .nav-item {
+        width: auto;
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 8px 12px;
+      }
+    }
+
+    /* ==========================================================================
+       MODULE HEADER & SUB-TABS
+       ========================================================================== */
+    .module {
+      display: none;
+      animation: fadeUp 0.2s ease;
+    }
+
+    .module.active {
+      display: block;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .module-header {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px 26px 20px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .module-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+    }
+
+    .badge.blue { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+    .badge.indigo { background: var(--indigo-soft); border-color: var(--indigo-border); color: var(--indigo); }
+    .badge.emerald { background: var(--emerald-soft); border-color: var(--emerald-border); color: var(--emerald); }
+
+    .module-header h1 {
+      font-size: clamp(1.35rem, 2.5vw, 1.65rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .module-header p {
+      font-size: 0.93rem;
+      color: var(--text-secondary);
+      max-width: 780px;
+    }
+
+    /* Segmented Sub-tabs */
+    .subtabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      margin-bottom: 20px;
+    }
+
+    .subtab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 15px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .subtab:hover {
+      color: var(--text-primary);
+    }
+
+    .subtab.active {
+      background: var(--bg-surface);
+      color: var(--accent);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .subpanel {
+      display: none;
+    }
+
+    .subpanel.active {
+      display: block;
+      animation: fadeUp 0.18s ease;
+    }
+
+    /* ==========================================================================
+       CARDS, ACCORDIONS & TYPOGRAPHY
+       ========================================================================== */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 1.04rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .card-sub {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .accordion-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .accordion {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .acc-btn {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 18px;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+
+    .acc-btn:hover {
+      background: var(--bg-subtle);
+    }
+
+    .acc-chev {
+      color: var(--text-muted);
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .accordion.open .acc-chev {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .acc-body {
+      display: none;
+      padding: 4px 18px 18px;
+      border-top: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .accordion.open .acc-body {
+      display: block;
+    }
+
+    .acc-body p { margin-top: 10px; }
+    .acc-body ul { margin: 8px 0 4px 20px; }
+    .acc-body li { margin-bottom: 6px; }
+    .acc-body strong { color: var(--text-primary); }
+
+    .code-inline {
+      font-family: var(--font-mono);
+      font-size: 0.83em;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .code-block {
+      margin-top: 10px;
+      background: var(--bg-code);
+      color: var(--text-code);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 13px 15px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .callout {
+      margin-top: 12px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-left: 3px solid var(--accent);
+      color: var(--text-primary);
+      font-size: 0.86rem;
+    }
+
+    .callout.amber {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      border-left-color: var(--amber);
+    }
+
+    /* ==========================================================================
+       BUTTONS, INPUTS, TOOLBARS & GRIDS
+       ========================================================================== */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      box-shadow: var(--shadow-xs);
+      transition: all 0.14s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      border-color: var(--accent);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn.primary, .btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .btn.primary:hover:not(:disabled), .btn.active:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn.emerald {
+      background: var(--emerald-soft);
+      border-color: var(--emerald-border);
+      color: var(--emerald);
+    }
+
+    .btn.emerald:hover:not(:disabled) {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #FFFFFF;
+    }
+
+    .btn.amber {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      color: var(--amber);
+    }
+
+    .btn.rose {
+      background: var(--rose-soft);
+      border-color: var(--rose-border);
+      color: var(--rose);
+    }
+
+    .btn.sm {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+      padding: 11px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 14px;
+    }
+
+    .toggle-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .toggle-lbl input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .grid-lab {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .grid-lab, .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Dot-Grid SVG Canvas */
+    .stage {
+      background-color: var(--bg-stage);
+      background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+      background-size: 16px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      overflow-x: auto;
+    }
+
+    .stage svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-width: 280px;
+      user-select: none;
+    }
+
+    .svg-hit {
+      cursor: pointer;
+      transition: opacity 0.15s ease, filter 0.15s ease;
+    }
+
+    .svg-hit:hover {
+      filter: drop-shadow(0 2px 6px rgba(37, 99, 235, 0.28));
+    }
+
+    /* Inspector & Execution Trace Console */
+    .inspector {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px 16px;
+    }
+
+    .inspector h4 {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .inspector p {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .console {
+      margin-top: 12px;
+      background: var(--bg-code);
+      color: var(--text-code);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 11px 13px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+
+    .console-row {
+      padding: 3px 0;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.18);
+    }
+
+    .console-row:last-child { border-bottom: none; }
+    .tag { font-weight: 700; margin-right: 6px; }
+    .t-blue { color: #60A5FA; }
+    .t-green { color: #34D399; }
+    .t-amber { color: #FBBF24; }
+    .t-rose { color: #FB7185; }
+    .t-indigo { color: #A5B4FC; }
+
+    /* Forms */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .input, .textarea, .select {
+      width: 100%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .input:focus, .textarea:focus, .select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .row-item {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    /* Traffic Light & Tic-Tac-Toe Widgets */
+    .traffic-box {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #0F172A;
+      border: 2px solid #334155;
+      border-radius: 14px;
+      padding: 11px;
+    }
+
+    .lamp {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #1E293B;
+      border: 2px solid #334155;
+      transition: all 0.2s ease;
+    }
+
+    .lamp.red.on { background: #EF4444; box-shadow: 0 0 14px #EF4444; border-color: #FCA5A5; }
+    .lamp.yellow.on { background: #F59E0B; box-shadow: 0 0 14px #F59E0B; border-color: #FDE68A; }
+    .lamp.green.on { background: #10B981; box-shadow: 0 0 14px #10B981; border-color: #6EE7B7; }
+
+    .ttt-board {
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .ttt-cell {
+      width: 52px;
+      height: 52px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1.5px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.14s;
+    }
+
+    .ttt-cell:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .ttt-cell.x { color: var(--accent); }
+    .ttt-cell.o { color: var(--rose); }
+
+    /* ==========================================================================
+       QUIZ CARDS
+       ========================================================================== */
+    .quiz-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .quiz-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .quiz-q {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 12px;
+    }
+
+    .quiz-opts {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .quiz-opt {
+      width: 100%;
+      text-align: left;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 0.87rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.14s;
+    }
+
+    .quiz-opt:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .quiz-opt.correct {
+      background: var(--emerald-soft);
+      border-color: var(--emerald);
+      color: var(--emerald);
+      font-weight: 600;
+    }
+
+    .quiz-opt.wrong {
+      background: var(--rose-soft);
+      border-color: var(--rose);
+      color: var(--rose);
+    }
+
+    .quiz-fb {
+      display: none;
+      margin-top: 11px;
+      padding: 10px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+      background: var(--bg-subtle);
+      border-left: 3px solid var(--accent);
+      color: var(--text-secondary);
+    }
+
+    .quiz-fb.show { display: block; }
+    .quiz-fb.ok { border-left-color: var(--emerald); }
+    .quiz-fb.err { border-left-color: var(--rose); }
+
+    /* Toast & Footer */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: var(--bg-code);
+      color: #F8FAFC;
+      border: 1px solid var(--emerald);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.83rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 100;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .site-footer {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 20px 24px 36px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.79rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================================================================
+       STICKY TOP HEADER
+       ====================================================================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            <path d="M10 6.5h4M17.5 10v4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <span class="brand-title">Software Modeling – UML Visualizer</span>
+            <span class="course-pill">Software Engineering · UML Modeling</span>
+          </div>
+          <div class="brand-sub">Interactive Technical Workbench · Based on Lethbridge &amp; Laganière (2005)</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="theme-btn" id="theme-toggle" onclick="toggleTheme()" aria-label="Toggle color theme">
+          <svg id="theme-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <span id="theme-label">Dark Mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================
+       MAIN WORKBENCH SHELL
+       ====================================================================== -->
+  <div class="shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" aria-label="UML Diagram Modules">
+      <div class="sidebar-label">UML Diagram Modules</div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-mod="usecase"><span class="nav-idx">1</span>Use Case Diagrams<span class="nav-tag">Behav</span></button>
+        <button class="nav-item" data-mod="package"><span class="nav-idx">2</span>Package Diagrams<span class="nav-tag">Struct</span></button>
+        <button class="nav-item" data-mod="class"><span class="nav-idx">3</span>Class Diagrams<span class="nav-tag">Struct</span></button>
+        <button class="nav-item" data-mod="sequence"><span class="nav-idx">4</span>Sequence Diagrams<span class="nav-tag">Behav</span></button>
+        <button class="nav-item" data-mod="state"><span class="nav-idx">5</span>State Diagrams<span class="nav-tag">Behav</span></button>
+        <button class="nav-item" data-mod="activity"><span class="nav-idx">6</span>Activity Diagrams<span class="nav-tag">Behav</span></button>
+      </nav>
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-meta">
+        <strong>Reference Source</strong><br/>
+        Lethbridge &amp; Laganière,<br/>
+        <em>Object-Oriented Software Engineering using UML and Java</em> (2005).
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main>
+      <!-- ==================================================================
+           MODULE 1: USE CASE DIAGRAMS
+           ================================================================== -->
+      <section id="mod-usecase" class="module active">
+        <div class="module-header">
+          <div class="module-badges">
+            <span class="badge blue">Behavioral</span>
+            <span class="badge indigo">Requirements Analysis</span>
+            <span class="badge emerald">Actors · System Boundary · «include» · «extend»</span>
+          </div>
+          <h1>1. Use Case Diagrams</h1>
+          <p>Capture functional requirements from the external user perspective by modeling actors, system boundaries, use cases, specializations, and reuse or exception relationships.</p>
+        </div>
+
+        <div class="subtabs" data-group="usecase">
+          <button class="subtab active" data-sub="tutorial">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            Tutorial
+          </button>
+          <button class="subtab" data-sub="lab">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Interactive Lab
+          </button>
+          <button class="subtab" data-sub="quiz">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Self-Check Quiz
+          </button>
+        </div>
+
+        <!-- Tutorial -->
+        <div class="subpanel active" id="usecase-tutorial">
+          <div class="accordion-stack">
+            <div class="accordion open">
+              <button class="acc-btn">Core Notation: System Boundary, Actors &amp; Use Cases
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <ul>
+                  <li><strong>System Boundary:</strong> A rectangle enclosing all in-scope use cases, labeled with the system name (e.g., <em>Mail order system</em>).</li>
+                  <li><strong>Actors (Stick Figures):</strong> External users, roles, or external systems interacting with the system (<span class="code-inline">Customer</span>, <span class="code-inline">Dispatcher</span>, <span class="code-inline">Shipping Company</span>).</li>
+                  <li><strong>Use Cases (Ovals):</strong> Distinct functional goals delivered to actors (<span class="code-inline">PlaceOrder</span>, <span class="code-inline">CancelOrder</span>, <span class="code-inline">CheckOrderStatus</span>, <span class="code-inline">ShipProduct</span>, <span class="code-inline">SendCatalog</span>).</li>
+                  <li><strong>Communication Relationship:</strong> Solid line associating an actor with a use case.</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="accordion">
+              <button class="acc-btn">Use Case Specifications, Branching &amp; Loops
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <p>Every use case oval is documented with a structured textual specification:</p>
+                <ul>
+                  <li><strong>Name &amp; Unique ID:</strong> e.g., <span class="code-inline">UC1: PayVAT</span>.</li>
+                  <li><strong>Preconditions &amp; Postconditions:</strong> The required system state <em>before</em> execution and the guaranteed system state <em>after</em> completion.</li>
+                  <li><strong>Flow of Events &amp; Branching:</strong> Normal branching uses <span class="code-inline">If / Else</span> inside the numbered flow (<span class="code-inline">UC10: ManageBasket</span>), while <strong>Alternative Flows</strong> capture exceptional exits that may occur at any point (<span class="code-inline">UC11: DisplayBasket</span>).</li>
+                  <li><strong>For &amp; While Constructs (used sparingly):</strong> <span class="code-inline">For each product found</span> (<span class="code-inline">UC12: FindProduct</span>) and <span class="code-inline">While browsing</span> (<span class="code-inline">UC13: ShowCompanyDetails</span>).</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="accordion">
+              <button class="acc-btn">Advanced Relationships: Specialization, «include» &amp; «extend»
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <ul>
+                  <li><strong>Actor Specialization:</strong> Hollow triangle arrow pointing to the general actor (<span class="code-inline">System Administrator</span> ──▷ <span class="code-inline">Ordinary User</span>).</li>
+                  <li><strong>Use Case Specialization:</strong> Refines an abstract step of a parent use case (<span class="code-inline">Open file by typing name</span> &amp; <span class="code-inline">Open file by browsing</span> specialize <span class="code-inline">Open file</span>).</li>
+                  <li><strong>«include»:</strong> Dashed arrow from <em>base → included</em>. Extracts a mandatory, complex, or shared part of the normal flow (<span class="code-inline">Open file by browsing</span> ──«include»──▶ <span class="code-inline">Browse for file</span>).</li>
+                  <li><strong>«extend»:</strong> Dashed arrow from <em>extension → base</em>. Extracts an optional or exceptional branching flow (<span class="code-inline">Attempt to open file that does not exist</span> ──«extend»──▶ <span class="code-inline">Open file by typing name</span>).</li>
+                </ul>
+                <div class="callout amber">
+                  <strong>Direction Rule:</strong> Base ──«include»──▶ Shared Sub-Flow, whereas Exception/Extension ──«extend»──▶ Base.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lab -->
+        <div class="subpanel" id="usecase-lab">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Interactive Use Case Diagram Explorer</div>
+                <div class="card-sub">Switch between the two textbook systems and click any actor, use case oval, or relationship arrow to inspect its details.</div>
+              </div>
+              <div class="btn-row">
+                <button class="btn active" id="btn-uc-basic" onclick="switchUCDiagram('basic')">Mail Order System</button>
+                <button class="btn" id="btn-uc-adv" onclick="switchUCDiagram('advanced')">File Open System (Advanced)</button>
+              </div>
+            </div>
+
+            <div class="grid-lab">
+              <div class="stage" id="uc-svg-stage"></div>
+              <div class="inspector" id="uc-inspector">
+                <h4>Element Inspector</h4>
+                <p>Click any actor, use case oval, or «include» / «extend» arrow in the diagram to inspect its UML role and specification.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Use Case Specification Builder</div>
+                <div class="card-sub">Load any preset from the lecture slides or customize the fields to generate a formatted specification.</div>
+              </div>
+              <div class="btn-row">
+                <button class="btn sm" onclick="loadUCPreset('UC1')">PayVAT (UC1)</button>
+                <button class="btn sm" onclick="loadUCPreset('UC10')">ManageBasket (UC10)</button>
+                <button class="btn sm" onclick="loadUCPreset('UC11')">DisplayBasket (UC11)</button>
+                <button class="btn sm" onclick="loadUCPreset('UC12')">FindProduct (UC12)</button>
+                <button class="btn sm" onclick="loadUCPreset('UC13')">ShowCompany (UC13)</button>
+                <button class="btn sm" onclick="loadUCPreset('OPEN')">Open file (UC1–UC5)</button>
+                <button class="btn sm emerald" onclick="copyUCSpec()">Copy Text</button>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <div class="grid-2" style="gap:10px;">
+                  <div class="field"><label for="uc-id">Use Case ID</label><input class="input" id="uc-id" value="UC1" oninput="renderUCSpec()"/></div>
+                  <div class="field"><label for="uc-name">Use Case Name</label><input class="input" id="uc-name" value="PayVAT" oninput="renderUCSpec()"/></div>
+                </div>
+                <div class="field"><label for="uc-actors">Actors</label><input class="input" id="uc-actors" value="Company, Government" oninput="renderUCSpec()"/></div>
+                <div class="field"><label for="uc-pre">Preconditions</label><input class="input" id="uc-pre" value="1. It is the end of a business quarter." oninput="renderUCSpec()"/></div>
+                <div class="field"><label for="uc-flow">Flow of Events</label><textarea class="textarea" id="uc-flow" rows="4" oninput="renderUCSpec()">1. Starts by the company at the end of a business quarter.
+2. The system determines the amount of Value Added Tax (VAT) owed to the Government.
+3. The system sends an electronic payment to the Government.</textarea></div>
+                <div class="field"><label for="uc-alt">Alternative Flows</label><input class="input" id="uc-alt" value="None" oninput="renderUCSpec()"/></div>
+                <div class="field"><label for="uc-post">Postconditions</label><input class="input" id="uc-post" value="1. The Government receives the correct amount of VAT." oninput="renderUCSpec()"/></div>
+              </div>
+              <div>
+                <div class="field"><label>Formatted Specification Preview</label></div>
+                <div class="code-block" id="uc-spec-preview" style="margin-top:0; min-height:335px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quiz -->
+        <div class="subpanel" id="usecase-quiz">
+          <div class="quiz-stack" id="quiz-usecase"></div>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           MODULE 2: PACKAGE DIAGRAMS
+           ================================================================== -->
+      <section id="mod-package" class="module">
+        <div class="module-header">
+          <div class="module-badges">
+            <span class="badge blue">Structural</span>
+            <span class="badge indigo">System Architecture</span>
+            <span class="badge emerald">Packages · «subsystem» · Dependency</span>
+          </div>
+          <h1>2. Package Diagrams</h1>
+          <p>Organize large software systems into logical subsystems and visualize architectural dependencies to analyze coupling and change propagation.</p>
+        </div>
+
+        <div class="subtabs" data-group="package">
+          <button class="subtab active" data-sub="tutorial">Tutorial</button>
+          <button class="subtab" data-sub="lab">Interactive Lab</button>
+          <button class="subtab" data-sub="quiz">Self-Check Quiz</button>
+        </div>
+
+        <div class="subpanel active" id="package-tutorial">
+          <div class="accordion-stack">
+            <div class="accordion open">
+              <button class="acc-btn">Logical Grouping &amp; «subsystem» Stereotype
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <p>Packages (folder-tabbed rectangles) logically group related model elements such as classes, interfaces, or sub-packages. Applying the <span class="code-inline">«subsystem»</span> stereotype highlights architectural boundaries—for example, separating an application into <span class="code-inline">AddressBookView</span>, <span class="code-inline">AddressBookControl</span>, and <span class="code-inline">AddressBookModel</span>.</p>
+              </div>
+            </div>
+            <div class="accordion open">
+              <button class="acc-btn">Dependency Direction &amp; Change Propagation
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <p>A dashed open arrow <span class="code-inline">A - - -&gt; B</span> means <strong>A depends on B</strong> (A relies on functionality provided by B). Consequently, <strong>changing B may affect A</strong> (and transitively, any subsystem depending on A).</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="package-lab">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">AddressBook MVC Subsystem Dependency &amp; Impact Simulator</div>
+                <div class="card-sub">Click any package to simulate a "Modify Package" event and trace all impacted upstream dependents.</div>
+              </div>
+              <button class="btn sm" onclick="resetPackages()">Reset Default MVC</button>
+            </div>
+
+            <div class="toolbar">
+              <input class="input" id="pkg-name-in" placeholder="New subsystem (e.g. StorageDB)" style="width:210px;" />
+              <button class="btn sm primary" onclick="addPackage()">Add Package</button>
+              <span style="color:var(--border-strong)">|</span>
+              <select class="select" id="pkg-from-sel" style="width:165px;"></select>
+              <span style="font-size:0.8rem;color:var(--text-muted);font-weight:600;">depends on →</span>
+              <select class="select" id="pkg-to-sel" style="width:165px;"></select>
+              <button class="btn sm emerald" onclick="addDependency()">Add Dependency</button>
+            </div>
+
+            <div class="grid-lab">
+              <div class="stage" id="pkg-svg-stage"></div>
+              <div>
+                <div class="inspector" id="pkg-inspector">
+                  <h4>Change-Impact Analysis</h4>
+                  <p>Click any package in the SVG canvas to simulate modifying its public interface.</p>
+                  <p style="font-size:0.79rem;color:var(--text-muted);">
+                    <span style="color:var(--amber);font-weight:700;">■ Modified</span> ·
+                    <span style="color:var(--rose);font-weight:700;">■ Impacted Upstream</span> ·
+                    <span style="color:var(--emerald);font-weight:700;">■ Unaffected</span>
+                  </p>
+                </div>
+                <div class="console" id="pkg-console"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="package-quiz">
+          <div class="quiz-stack" id="quiz-package"></div>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           MODULE 3: CLASS DIAGRAMS
+           ================================================================== -->
+      <section id="mod-class" class="module">
+        <div class="module-header">
+          <div class="module-badges">
+            <span class="badge blue">Structural</span>
+            <span class="badge indigo">Domain &amp; Object-Oriented Design</span>
+            <span class="badge emerald">Classes · Associations · Aggregation · Composition · Inheritance · Interfaces</span>
+          </div>
+          <h1>3. Class Diagrams</h1>
+          <p>Define the static object-oriented blueprint of a system: class compartments, multiplicity, reflexive associations, directionality, part-whole ownership, generalization sets, and interfaces.</p>
+        </div>
+
+        <div class="subtabs" data-group="class">
+          <button class="subtab active" data-sub="tutorial">Tutorial</button>
+          <button class="subtab" data-sub="lab">Interactive Lab</button>
+          <button class="subtab" data-sub="quiz">Self-Check Quiz</button>
+        </div>
+
+        <div class="subpanel active" id="class-tutorial">
+          <div class="accordion-stack">
+            <div class="accordion open">
+              <button class="acc-btn">Class Compartments &amp; Operation Syntax
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <p>A UML Class box consists of three compartments: <strong>Class Name</strong>, <strong>Attributes</strong>, and <strong>Operations</strong>. Visibility uses <span class="code-inline">+</span> (public), <span class="code-inline">-</span> (private), and <span class="code-inline">#</span> (protected). Operation format: <span class="code-inline">operationName(paramName: paramType, ...): returnType</span>.</p>
+                <div class="code-block">+--------------------------+
+|        Rectangle         |
++--------------------------+
+| - height: int            |
+| - width: int             |
++--------------------------+
+| + getArea(): int         |
+| + resize(int, int): void |
++--------------------------+</div>
+              </div>
+            </div>
+
+            <div class="accordion">
+              <button class="acc-btn">Associations, Multiplicity, Roles, Reflexive &amp; Directionality
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <ul>
+                  <li><strong>Multiplicity:</strong> <span class="code-inline">1</span>, <span class="code-inline">*</span> (0 or more), <span class="code-inline">0..1</span>, <span class="code-inline">1..*</span>, or discrete ranges like <span class="code-inline">0, 3..8</span>.</li>
+                  <li><strong>Labels &amp; Roles:</strong> Association names appear in the middle (<span class="code-inline">Employee * — worksFor — 1 Company</span>, <span class="code-inline">Office 0..1 — allocatedTo ▶ — * Employee</span>); role names sit near class ends (<span class="code-inline">supervisor</span>, <span class="code-inline">boardMember</span>).</li>
+                  <li><strong>Reflexive Association:</strong> Connects a class to itself (<span class="code-inline">Course</span> with roles <span class="code-inline">prerequisite</span> / <span class="code-inline">successor</span> and <span class="code-inline">isMutuallyExclusiveWith</span>).</li>
+                  <li><strong>Directionality:</strong> Bi-directional by default; an open arrowhead (<span class="code-inline">Day 1 ───▶ * Note</span>) restricts object references to one direction.</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="accordion">
+              <button class="acc-btn">Aggregation vs. Composition (Java Implementation)
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <ul>
+                  <li><strong>Aggregation (Hollow Diamond ◇):</strong> Shared part-whole relationship (<span class="code-inline">Order</span> / <span class="code-inline">Company</span> ◇— <span class="code-inline">Address</span>). Parts exist independently and can be shared across multiple wholes.</li>
+                  <li><strong>Composition (Filled Diamond ◆):</strong> Strong, exclusive ownership (<span class="code-inline">Building</span> ◆— <span class="code-inline">Room</span>). The whole constructs its own parts internally and does not expose references; deleting the whole destroys its parts.</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="accordion">
+              <button class="acc-btn">Generalization Discriminators &amp; Interfaces
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <ul>
+                  <li><strong>Generalization Set:</strong> A discriminator labels the specialization criterion on a hollow-triangle inheritance arrow: <span class="code-inline">Animal</span> by <span class="code-inline">habitat</span> (<span class="code-inline">AquaticAnimal</span>, <span class="code-inline">LandAnimal</span>) or <span class="code-inline">typeOfFood</span> (<span class="code-inline">Carnivore</span>, <span class="code-inline">Herbivore</span>).</li>
+                  <li><strong>Interfaces:</strong> Define a shared behavioral contract (<span class="code-inline">«interface» Cashier</span> with <span class="code-inline">withdraw()</span> and <span class="code-inline">deposit()</span>) implemented via dashed realization arrows (or compact lollipop circles) by conceptually unrelated classes (<span class="code-inline">Employee</span> and <span class="code-inline">ATM</span>).</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="class-lab">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Relationship &amp; Java Code Explorer</div>
+                <div class="card-sub">Inspect UML class relationships alongside synchronized Java code and interactive memory simulations.</div>
+              </div>
+              <div class="btn-row">
+                <button class="btn sm active" id="btn-cls-agg" onclick="switchClassDemo('agg')">Aggregation vs Composition</button>
+                <button class="btn sm" id="btn-cls-mult" onclick="switchClassDemo('mult')">Multiplicity &amp; Reflexive</button>
+                <button class="btn sm" id="btn-cls-gen" onclick="switchClassDemo('gen')">Generalization</button>
+                <button class="btn sm" id="btn-cls-int" onclick="switchClassDemo('int')">Interfaces (Cashier)</button>
+              </div>
+            </div>
+            <div id="class-demo-stage"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Live UML Class Box Builder</div>
+                <div class="card-sub">Construct a UML class dynamically with visibility markers, typed attributes, and operations.</div>
+              </div>
+              <button class="btn sm emerald" onclick="copyClassBox()">Copy Signature</button>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <div class="field">
+                  <label for="cb-name">Class Name</label>
+                  <input class="input" id="cb-name" value="Rectangle" oninput="renderClassBuilder()" />
+                </div>
+                <div class="field">
+                  <label>Attributes</label>
+                  <div id="cb-attr-rows"></div>
+                  <button class="btn sm" onclick="addClassRow('attr')" style="align-self:flex-start;margin-top:4px;">+ Add Attribute</button>
+                </div>
+                <div class="field" style="margin-top:12px;">
+                  <label>Operations</label>
+                  <div id="cb-op-rows"></div>
+                  <button class="btn sm" onclick="addClassRow('op')" style="align-self:flex-start;margin-top:4px;">+ Add Operation</button>
+                </div>
+              </div>
+              <div class="stage" id="cb-svg-stage" style="display:flex;align-items:center;justify-content:center;min-height:240px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="class-quiz">
+          <div class="quiz-stack" id="quiz-class"></div>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           MODULE 4: SEQUENCE DIAGRAMS
+           ================================================================== -->
+      <section id="mod-sequence" class="module">
+        <div class="module-header">
+          <div class="module-badges">
+            <span class="badge blue">Behavioral</span>
+            <span class="badge indigo">Dynamic Object Interactions</span>
+            <span class="badge emerald">Lifelines · Activation Bars · opt · alt · loop</span>
+          </div>
+          <h1>4. Sequence Diagrams</h1>
+          <p>Trace how object instances collaborate chronologically via messages, object creation, and combined fragments to realize a use case.</p>
+        </div>
+
+        <div class="subtabs" data-group="sequence">
+          <button class="subtab active" data-sub="tutorial">Tutorial</button>
+          <button class="subtab" data-sub="lab">Interactive Lab</button>
+          <button class="subtab" data-sub="quiz">Self-Check Quiz</button>
+        </div>
+
+        <div class="subpanel active" id="sequence-tutorial">
+          <div class="accordion-stack">
+            <div class="accordion open">
+              <button class="acc-btn">Lifelines, Activation Bars &amp; Class Consistency
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <ul>
+                  <li><strong>Lifelines:</strong> Vertical dashed lines representing object instances (<span class="code-inline">:GUI</span>, <span class="code-inline">:CourseSection</span>, <span class="code-inline">:Registration</span>, <span class="code-inline">:Student</span>).</li>
+                  <li><strong>Activation Bars:</strong> Rectangles overlaid on lifelines denoting active method execution.</li>
+                  <li><strong>Object Creation:</strong> A dashed <span class="code-inline">create</span> arrow instantiates a new object's box directly at the point of creation.</li>
+                </ul>
+                <div class="callout">
+                  <strong>Class-Sequence Consistency:</strong> Every message received by an object must correspond to a valid operation on its class in the Class Diagram, and the caller must have a navigable path or parameter reference to the receiver.
+                </div>
+              </div>
+            </div>
+            <div class="accordion open">
+              <button class="acc-btn">Combined Fragments: opt, alt &amp; loop
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <ul>
+                  <li><strong>opt [guard]:</strong> Optional block executed only when the guard evaluates to true (<span class="code-inline">opt [hasPrerequisite]</span>).</li>
+                  <li><strong>alt [cond1] / [cond2] / [else]:</strong> Mutually exclusive alternative branches separated by dashed dividers.</li>
+                  <li><strong>loop [0..numPurchases]:</strong> Repeats the enclosed interaction sequence across iterations (<span class="code-inline">:Bill → :Purchase → :Item</span>).</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="sequence-lab">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Step-by-Step Animated Sequence Simulator</div>
+                <div class="card-sub">Select a textbook scenario, adjust runtime guards or iteration counts, and step through object messages.</div>
+              </div>
+              <div class="btn-row">
+                <button class="btn sm active" id="btn-seq-opt" onclick="selectSeq('opt')">Course Registration (opt)</button>
+                <button class="btn sm" id="btn-seq-loop" onclick="selectSeq('loop')">Billing Total (loop)</button>
+                <button class="btn sm" id="btn-seq-alt" onclick="selectSeq('alt')">Conditional Routing (alt)</button>
+              </div>
+            </div>
+
+            <div class="toolbar" id="seq-toolbar"></div>
+            <div class="stage" id="seq-svg-stage"></div>
+            <div class="console" id="seq-console"></div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="sequence-quiz">
+          <div class="quiz-stack" id="quiz-sequence"></div>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           MODULE 5: STATE DIAGRAMS
+           ================================================================== -->
+      <section id="mod-state" class="module">
+        <div class="module-header">
+          <div class="module-badges">
+            <span class="badge blue">Behavioral</span>
+            <span class="badge indigo">Finite-State Automata</span>
+            <span class="badge emerald">States · Transitions · Guards · entry / exit / do · Time-outs</span>
+          </div>
+          <h1>5. State Diagrams</h1>
+          <p>Model the reactive lifecycle of an object or system across discrete states, event triggers, guard conditions, internal activities, and time-out transitions.</p>
+        </div>
+
+        <div class="subtabs" data-group="state">
+          <button class="subtab active" data-sub="tutorial">Tutorial</button>
+          <button class="subtab" data-sub="lab">Interactive Lab</button>
+          <button class="subtab" data-sub="quiz">Self-Check Quiz</button>
+        </div>
+
+        <div class="subpanel active" id="state-tutorial">
+          <div class="accordion-stack">
+            <div class="accordion open">
+              <button class="acc-btn">States, Start/End Pseudostates &amp; Transition Syntax
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <ul>
+                  <li><strong>State:</strong> Rounded rectangle naming the current condition of the object.</li>
+                  <li><strong>Initial &amp; Final States:</strong> Filled black circle (Start) and bull's-eye circle-with-ring (End).</li>
+                  <li><strong>Transition Label:</strong> <span class="code-inline">trigger [guard] / action</span> — where <em>trigger</em> is the event or <span class="code-inline">after(time)</span>, <em>[guard]</em> is a boolean condition, and <em>/ action</em> executes instantaneously during the transition.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="accordion open">
+              <button class="acc-btn">Internal Behaviors: entry/, do/ &amp; exit/ Order
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <p>When transitioning from State A to State B, UML guarantees the following execution sequence:</p>
+                <ol style="margin:8px 0 6px 20px;">
+                  <li><strong>exit/</strong> behavior of State A executes.</li>
+                  <li>Transition <strong>/ action</strong> executes.</li>
+                  <li><strong>entry/</strong> behavior of State B executes.</li>
+                  <li><strong>do/</strong> activity of State B begins (only after <span class="code-inline">entry/</span> completes) and runs until finished or the state is exited.</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="state-lab">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Live State Machine Simulator</div>
+                <div class="card-sub">Interact with all three course automata and observe state transitions and behavior execution order.</div>
+              </div>
+              <div class="btn-row">
+                <button class="btn sm active" id="btn-sm-traffic" onclick="selectSM('traffic')">Traffic Light Controller</button>
+                <button class="btn sm" id="btn-sm-music" onclick="selectSM('music')">Music Player (entry/exit/do)</button>
+                <button class="btn sm" id="btn-sm-ttt" onclick="selectSM('ttt')">Tic-Tac-Toe Automaton</button>
+              </div>
+            </div>
+
+            <div class="toolbar" id="sm-toolbar"></div>
+            <div class="grid-lab">
+              <div class="stage" id="sm-svg-stage"></div>
+              <div>
+                <div class="inspector" id="sm-inspector"></div>
+                <div class="console" id="sm-console"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="state-quiz">
+          <div class="quiz-stack" id="quiz-state"></div>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           MODULE 6: ACTIVITY DIAGRAMS
+           ================================================================== -->
+      <section id="mod-activity" class="module">
+        <div class="module-header">
+          <div class="module-badges">
+            <span class="badge blue">Behavioral</span>
+            <span class="badge indigo">Workflows &amp; Concurrency</span>
+            <span class="badge emerald">Decisions · Fork · Join · Rendezvous · Swimlanes</span>
+          </div>
+          <h1>6. Activity Diagrams</h1>
+          <p>Model algorithmic workflows, guarded decision branches, concurrent execution threads, synchronization barriers, and class responsibility partitions via Swimlanes.</p>
+        </div>
+
+        <div class="subtabs" data-group="activity">
+          <button class="subtab active" data-sub="tutorial">Tutorial</button>
+          <button class="subtab" data-sub="lab">Interactive Lab</button>
+          <button class="subtab" data-sub="quiz">Self-Check Quiz</button>
+        </div>
+
+        <div class="subpanel active" id="activity-tutorial">
+          <div class="accordion-stack">
+            <div class="accordion open">
+              <button class="acc-btn">Concurrency Bars: Fork, Join &amp; Rendezvous
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <ul>
+                  <li><strong>Fork (1 in → N out):</strong> Splits a single control flow into multiple concurrent threads.</li>
+                  <li><strong>Join (N in → 1 out):</strong> Synchronizes concurrent threads. If one thread arrives early, a <strong>wait condition</strong> holds until <em>all</em> incoming threads complete.</li>
+                  <li><strong>Rendezvous (N in → M out):</strong> Waits for all incoming threads to arrive, then simultaneously releases all outgoing threads.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="accordion open">
+              <button class="acc-btn">Swimlanes (Activity Partitions)
+                <svg class="acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="acc-body">
+                <p><strong>Swimlanes</strong> partition an activity diagram into vertical columns corresponding to classes or objects (<span class="code-inline">Student</span> vs. <span class="code-inline">CourseSection</span>), clarifying which object is responsible for each action.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="activity-lab">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Course Registration Workflow &amp; Swimlane Simulator</div>
+                <div class="card-sub">Toggle runtime guard conditions and Swimlanes, then run the concurrent workflow simulation.</div>
+              </div>
+              <div class="btn-row">
+                <button class="btn sm emerald" onclick="runActSim()">Run Simulation</button>
+                <button class="btn sm" onclick="resetActSim()">Reset</button>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <label class="toggle-lbl"><input type="checkbox" id="act-prereq" checked onchange="resetActSim()" /> [hasPrereqs]</label>
+              <label class="toggle-lbl"><input type="checkbox" id="act-perm" checked onchange="resetActSim()" /> [hasPermission]</label>
+              <label class="toggle-lbl"><input type="checkbox" id="act-notfull" checked onchange="resetActSim()" /> [courseNotFull]</label>
+              <span style="color:var(--border-strong)">|</span>
+              <label class="toggle-lbl" style="color:var(--accent)"><input type="checkbox" id="act-lanes" checked onchange="renderActSVG()" /> Show Swimlanes (Student | CourseSection)</label>
+            </div>
+
+            <div class="grid-lab">
+              <div class="stage" id="act-svg-stage"></div>
+              <div>
+                <div class="inspector">
+                  <h4>Workflow Synchronization</h4>
+                  <p>After <strong>Receive course registration request</strong>, the Fork bar spawns two concurrent checks. Both threads must succeed at the Join bar to execute <strong>Complete registration</strong>.</p>
+                </div>
+                <div class="console" id="act-console"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Concurrency Visualizer (Fork / Join / Rendezvous)</div>
+                <div class="card-sub">Independently complete Thread A and Thread B to observe Wait Conditions and barrier release.</div>
+              </div>
+              <div class="btn-row">
+                <button class="btn sm active" id="btn-c-fork" onclick="setConc('fork')">Fork (1 → 2)</button>
+                <button class="btn sm" id="btn-c-join" onclick="setConc('join')">Join (2 → 1)</button>
+                <button class="btn sm" id="btn-c-rend" onclick="setConc('rendezvous')">Rendezvous (2 → 2)</button>
+              </div>
+            </div>
+
+            <div class="toolbar" id="conc-toolbar"></div>
+            <div class="grid-lab">
+              <div class="stage" id="conc-svg-stage"></div>
+              <div class="inspector" id="conc-inspector"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpanel" id="activity-quiz">
+          <div class="quiz-stack" id="quiz-activity"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div><strong>Software Modeling – UML Visualizer</strong> · Interactive Educational Workbench</div>
+    <div>Textbook Source: Lethbridge &amp; Laganière, <em>Object-Oriented Software Engineering: Practical Software Development using UML and Java</em> (2005)</div>
+  </footer>
+
+  <div id="toast" class="toast">Copied to clipboard</div>
+
+  <!-- ======================================================================
+       SELF-CONTAINED JAVASCRIPT ENGINE
+       ====================================================================== -->
+  <script>
+    /* ========================================================================
+       CORE UTILITIES: THEME, TOAST, CLIPBOARD, NAVIGATION
+       ======================================================================== */
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.getAttribute('data-theme') === 'dark';
+      html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      document.getElementById('theme-label').textContent = isDark ? 'Dark Mode' : 'Light Mode';
+      document.getElementById('theme-icon').innerHTML = isDark
+        ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+        : '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function copySafe(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(msg || 'Copied to clipboard');
+      } catch (e) {
+        showToast('Clipboard copy unavailable');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function logTo(id, cls, tag, msg) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const d = document.createElement('div');
+      d.className = 'console-row';
+      d.innerHTML = `<span class="tag ${cls}">${tag}</span>${msg}`;
+      el.prepend(d);
+    }
+
+    // Sidebar Module Switching
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mod = btn.dataset.mod;
+        document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
+        document.getElementById('mod-' + mod).classList.add('active');
+        stopSeqAuto();
+      });
+    });
+
+    // Sub-tabs Switching
+    document.querySelectorAll('.subtabs').forEach(bar => {
+      const grp = bar.dataset.group;
+      bar.querySelectorAll('.subtab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sub = btn.dataset.sub;
+          bar.querySelectorAll('.subtab').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          ['tutorial', 'lab', 'quiz'].forEach(s => {
+            const p = document.getElementById(`${grp}-${s}`);
+            if (p) p.classList.toggle('active', s === sub);
+          });
+        });
+      });
+    });
+
+    // Accordions
+    document.querySelectorAll('.acc-btn').forEach(btn => {
+      btn.addEventListener('click', () => btn.parentElement.classList.toggle('open'));
+    });
+
+    /* ========================================================================
+       MODULE 1: USE CASE DIAGRAMS
+       ======================================================================== */
+    let ucMode = 'basic';
+    let ucSel = null;
+
+    const ucMeta = {
+      a_cust: { t: 'Actor: Customer', r: 'Primary Actor', d: 'Initiates PlaceOrder, CancelOrder, CheckOrderStatus, and SendCatalog.' },
+      a_ship: { t: 'Actor: Shipping Company', r: 'External System Actor', d: 'External logistics carrier participating in ShipProduct.' },
+      a_disp: { t: 'Actor: Dispatcher', r: 'Internal Staff Actor', d: 'Coordinates order dispatch with Shipping Company in ShipProduct.' },
+      u_place: { t: 'Use Case: PlaceOrder', r: 'Core Requirement', d: 'Customer selects products, enters delivery details, and confirms a new mail order.' },
+      u_cancel: { t: 'Use Case: CancelOrder', r: 'Core Requirement', d: 'Customer cancels a pending order before dispatch.' },
+      u_status: { t: 'Use Case: CheckOrderStatus', r: 'Core Requirement', d: 'Customer queries processing and shipping status of an order.' },
+      u_cat: { t: 'Use Case: SendCatalog', r: 'Core Requirement', d: 'System prepares and dispatches the latest product catalog to the Customer.' },
+      u_ship: { t: 'Use Case: ShipProduct', r: 'Core Requirement', d: 'Dispatcher and Shipping Company coordinate parcel pickup and delivery.' },
+      adv_user: { t: 'Actor: Ordinary User', r: 'General Actor', d: 'Standard user role authorized to execute Open file (UC1) and its specializations.' },
+      adv_admin: { t: 'Actor: System Administrator', r: 'Specialized Actor', d: 'Inherits all use cases of Ordinary User via actor generalization (hollow triangle).' },
+      adv_uc1: { t: 'UC1: Open file', r: 'Abstract Parent Use Case', d: 'Pre: App running.\n1. Choose "Open". 2. Dialog appears. 3. Specify file name (abstract). 4. Confirm selection. 5. Dialog closes.\nPost: File contents available.' },
+      adv_uc2: { t: 'UC2: Open file by typing name', r: 'Specialization of UC1 · Extended by UC3', d: 'Refines Step 3 of UC1:\n3.1 Select text field.\n3.2 Type file name.\nExtended by UC3 when file is not found.' },
+      adv_uc3: { t: 'UC3: Attempt to open file that does not exist', r: '«extend» Extension of UC2', d: 'Pre: Executing UC2.\n1. File-not-found exception raised.\n2. System notifies user.\n3. User corrects file name.\nPost: UC2 resumes at Step 4.' },
+      adv_uc4: { t: 'UC4: Open file by browsing', r: 'Specialization of UC1 · «include» UC5', d: 'Refines Step 3 of UC1 by unconditionally including UC5 (Browse for file).' },
+      adv_uc5: { t: 'UC5: Browse for file', r: '«include» Sub-Flow of UC4', d: '1. Starts at Step 3 of UC4.\n2. While desired file not shown: select directory, display contents.\n3. Select file.\nPost: UC4 resumes at Step 4.' },
+      rel_ext: { t: '«extend» Relationship', r: 'Optional / Exceptional Flow', d: 'Dashed arrow points FROM the extension (UC3) TO the base use case (UC2).' },
+      rel_inc: { t: '«include» Relationship', r: 'Mandatory Shared Sub-Flow', d: 'Dashed arrow points FROM the base use case (UC4) TO the included sub-use case (UC5).' }
+    };
+
+    function svgActor(x, y, label, id) {
+      const on = ucSel === id;
+      const st = on ? 'var(--accent)' : 'var(--svg-box-stroke)';
+      return `<g class="svg-hit" onclick="inspectUC('${id}')">
+        <rect x="${x - 40}" y="${y - 24}" width="80" height="94" rx="8" fill="${on ? 'var(--accent-soft)' : 'transparent'}" stroke="${on ? 'var(--accent)' : 'transparent'}"/>
+        <circle cx="${x}" cy="${y - 10}" r="9.5" fill="var(--svg-box-fill)" stroke="${st}" stroke-width="2"/>
+        <line x1="${x}" y1="${y}" x2="${x}" y2="${y + 24}" stroke="${st}" stroke-width="2"/>
+        <line x1="${x - 14}" y1="${y + 9}" x2="${x + 14}" y2="${y + 9}" stroke="${st}" stroke-width="2"/>
+        <line x1="${x}" y1="${y + 24}" x2="${x - 12}" y2="${y + 42}" stroke="${st}" stroke-width="2"/>
+        <line x1="${x}" y1="${y + 24}" x2="${x + 12}" y2="${y + 42}" stroke="${st}" stroke-width="2"/>
+        <text x="${x}" y="${y + 59}" text-anchor="middle" fill="${on ? 'var(--accent)' : 'var(--svg-text)'}" font-size="11.5" font-weight="600">${label}</text>
+      </g>`;
+    }
+
+    function svgOval(cx, cy, rx, ry, lines, id) {
+      const on = ucSel === id;
+      const txt = lines.map((l, i) => `<text x="${cx}" y="${cy + (i - (lines.length - 1) / 2) * 14 + 4}" text-anchor="middle" fill="${on ? 'var(--accent)' : 'var(--svg-text)'}" font-size="11.5" font-weight="600">${l}</text>`).join('');
+      return `<g class="svg-hit" onclick="inspectUC('${id}')">
+        <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${on ? 'var(--accent-soft)' : 'var(--svg-box-fill)'}" stroke="${on ? 'var(--accent)' : 'var(--svg-box-stroke)'}" stroke-width="${on ? 2.4 : 1.6}"/>
+        ${txt}
+      </g>`;
+    }
+
+    function switchUCDiagram(mode) {
+      ucMode = mode; ucSel = null;
+      document.getElementById('btn-uc-basic').classList.toggle('active', mode === 'basic');
+      document.getElementById('btn-uc-adv').classList.toggle('active', mode === 'advanced');
+      document.getElementById('uc-inspector').innerHTML = `<h4>Element Inspector</h4><p>Click any actor, use case oval, or relationship arrow to inspect its UML specification.</p>`;
+      renderUCDiagram();
+    }
+
+    function inspectUC(id) {
+      ucSel = id;
+      renderUCDiagram();
+      const m = ucMeta[id];
+      if (!m) return;
+      document.getElementById('uc-inspector').innerHTML = `
+        <h4>${m.t}</h4>
+        <p><span class="code-inline">${m.r}</span></p>
+        <div class="code-block" style="white-space:pre-wrap;">${m.d}</div>`;
+    }
+
+    function renderUCDiagram() {
+      const el = document.getElementById('uc-svg-stage');
+      if (ucMode === 'basic') {
+        el.innerHTML = `<svg viewBox="0 0 680 360">
+          <rect x="148" y="16" width="376" height="328" rx="10" fill="var(--svg-box-fill)" fill-opacity="0.65" stroke="var(--border-strong)" stroke-width="1.8"/>
+          <text x="336" y="40" text-anchor="middle" fill="var(--accent)" font-size="13.5" font-weight="700">Mail order system</text>
+          <line x1="92" y1="162" x2="188" y2="90" stroke="var(--svg-line)" stroke-width="1.6"/>
+          <line x1="92" y1="170" x2="188" y2="160" stroke="var(--svg-line)" stroke-width="1.6"/>
+          <line x1="92" y1="178" x2="188" y2="230" stroke="var(--svg-line)" stroke-width="1.6"/>
+          <line x1="92" y1="186" x2="188" y2="300" stroke="var(--svg-line)" stroke-width="1.6"/>
+          <line x1="502" y1="158" x2="585" y2="105" stroke="var(--svg-line)" stroke-width="1.6"/>
+          <line x1="502" y1="172" x2="585" y2="245" stroke="var(--svg-line)" stroke-width="1.6"/>
+          ${svgActor(64, 160, 'Customer', 'a_cust')}
+          ${svgActor(614, 96, 'Shipping Co.', 'a_ship')}
+          ${svgActor(614, 236, 'Dispatcher', 'a_disp')}
+          ${svgOval(262, 90, 74, 25, ['PlaceOrder'], 'u_place')}
+          ${svgOval(262, 160, 74, 25, ['CancelOrder'], 'u_cancel')}
+          ${svgOval(262, 230, 74, 25, ['CheckOrderStatus'], 'u_status')}
+          ${svgOval(262, 300, 74, 25, ['SendCatalog'], 'u_cat')}
+          ${svgOval(432, 164, 70, 25, ['ShipProduct'], 'u_ship')}
+        </svg>`;
+      } else {
+        el.innerHTML = `<svg viewBox="0 0 700 396">
+          <defs>
+            <marker id="uc-tri" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="11" markerHeight="11" orient="auto"><polygon points="1,1 13,7 1,13" fill="var(--svg-box-fill)" stroke="var(--svg-box-stroke)" stroke-width="1.8"/></marker>
+            <marker id="uc-inc" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto"><polyline points="2,2 10,6 2,10" fill="none" stroke="var(--accent)" stroke-width="1.8"/></marker>
+            <marker id="uc-ext" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto"><polyline points="2,2 10,6 2,10" fill="none" stroke="var(--amber)" stroke-width="1.8"/></marker>
+          </defs>
+          <line x1="100" y1="68" x2="310" y2="68" stroke="var(--svg-line)" stroke-width="1.6"/>
+          <line x1="72" y1="224" x2="72" y2="146" stroke="var(--svg-box-stroke)" stroke-width="1.7" marker-end="url(#uc-tri)"/>
+          <path d="M 275 162 L 275 128 L 395 128 L 395 98" fill="none" stroke="var(--svg-box-stroke)" stroke-width="1.7" marker-end="url(#uc-tri)"/>
+          <path d="M 525 162 L 525 128 L 395 128" fill="none" stroke="var(--svg-box-stroke)" stroke-width="1.7"/>
+          <g class="svg-hit" onclick="inspectUC('rel_ext')">
+            <line x1="275" y1="305" x2="275" y2="225" stroke="var(--amber)" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#uc-ext)"/>
+            <rect x="233" y="254" width="84" height="20" rx="4" fill="var(--svg-label-bg)" stroke="var(--amber-border)"/>
+            <text x="275" y="268" text-anchor="middle" fill="var(--amber)" font-size="11" font-weight="700">«extend»</text>
+          </g>
+          <g class="svg-hit" onclick="inspectUC('rel_inc')">
+            <line x1="525" y1="222" x2="525" y2="305" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#uc-inc)"/>
+            <rect x="483" y="254" width="84" height="20" rx="4" fill="var(--svg-label-bg)" stroke="var(--accent-border)"/>
+            <text x="525" y="268" text-anchor="middle" fill="var(--accent)" font-size="11" font-weight="700">«include»</text>
+          </g>
+          ${svgActor(72, 64, 'Ordinary User', 'adv_user')}
+          ${svgActor(72, 256, 'System Admin', 'adv_admin')}
+          ${svgOval(395, 68, 82, 26, ['Open file', '(UC1)'], 'adv_uc1')}
+          ${svgOval(275, 192, 92, 29, ['Open file by', 'typing name (UC2)'], 'adv_uc2')}
+          ${svgOval(525, 192, 92, 29, ['Open file by', 'browsing (UC4)'], 'adv_uc4')}
+          ${svgOval(275, 342, 114, 34, ['Attempt to open file', 'that does not exist (UC3)'], 'adv_uc3')}
+          ${svgOval(525, 342, 92, 29, ['Browse for file', '(UC5)'], 'adv_uc5')}
+        </svg>`;
+      }
+    }
+
+    const ucPresets = {
+      UC1: { id: 'UC1', name: 'PayVAT', actors: 'Company, Government', pre: '1. It is the end of a business quarter.', flow: '1. Starts by the company at the end of a business quarter.\n2. System determines Value Added Tax (VAT) owed.\n3. System sends electronic payment to Government.', alt: 'None', post: '1. Government receives the correct amount of VAT.' },
+      UC10: { id: 'UC10', name: 'ManageBasket', actors: 'Customer', pre: '1. Shopping basket contents are visible.', flow: '1. Customer selects an item in the basket.\n2. If Customer selects "delete item": remove item.\n3. If Customer enters new quantity: update item quantity.', alt: 'None', post: '1. Basket contents have been updated.' },
+      UC11: { id: 'UC11', name: 'DisplayBasket', actors: 'Customer', pre: '1. Customer is logged on the system.', flow: '1. Customer selects "display basket".\n2. If basket is empty: inform Customer and terminate.\n3. Display items (ID, name, quantity, item price).', alt: 'Alt 1: Leave basket screen at any time. Alt 2: Leave system.', post: 'Basket displayed (or no internal state change).' },
+      UC12: { id: 'UC12', name: 'FindProduct', actors: 'Customer', pre: 'The system is up and running.', flow: '1. Customer selects "find product" & enters criteria.\n2. System searches matching products.\n3. If matches found: For each product, display thumbnail, summary & price.\n4. Else: inform Customer no matches found.', alt: 'At any point Customer may move to a different page.', post: 'No change in internal system state.' },
+      UC13: { id: 'UC13', name: 'ShowCompanyDetails', actors: 'Customer', pre: 'The system is up and running.', flow: '1. Customer selects "show company details".\n2. System displays company details web page.\n3. While Customer is browsing: play background music & display special offers banner.', alt: 'None', post: 'No change in system state.' },
+      OPEN: { id: 'UC1–UC5', name: 'Open file (Family)', actors: 'Ordinary User, System Administrator', pre: 'The application is up and running.', flow: '1. User chooses "Open". 2. File dialog appears.\n3. User specifies file name (UC2: typing name / UC4: «include» UC5 Browse for file).\n4. User confirms selection. 5. Dialog disappears.', alt: 'UC3 («extend» UC2): File not found exception -> User corrects name -> Resume step 4.', post: 'File contents are available for further processing.' }
+    };
+
+    function loadUCPreset(k) {
+      const p = ucPresets[k];
+      document.getElementById('uc-id').value = p.id;
+      document.getElementById('uc-name').value = p.name;
+      document.getElementById('uc-actors').value = p.actors;
+      document.getElementById('uc-pre').value = p.pre;
+      document.getElementById('uc-flow').value = p.flow;
+      document.getElementById('uc-alt').value = p.alt;
+      document.getElementById('uc-post').value = p.post;
+      renderUCSpec();
+    }
+
+    function renderUCSpec() {
+      const v = id => document.getElementById(id).value;
+      document.getElementById('uc-spec-preview').textContent =
+`USE CASE: ${v('uc-name')} (${v('uc-id')})
+----------------------------------------
+Actors:
+  ${v('uc-actors')}
+
+Preconditions:
+  ${v('uc-pre')}
+
+Flow of Events:
+${v('uc-flow').split('\n').map(l => '  ' + l).join('\n')}
+
+Alternative Flows:
+  ${v('uc-alt')}
+
+Postconditions:
+  ${v('uc-post')}`;
+    }
+
+    function copyUCSpec() {
+      copySafe(document.getElementById('uc-spec-preview').textContent, 'Use Case Specification copied');
+    }
+
+    /* ========================================================================
+       MODULE 2: PACKAGE DIAGRAMS
+       ======================================================================== */
+    let pkgNodes = [], pkgEdges = [], pkgSel = null;
+
+    function resetPackages() {
+      pkgNodes = [
+        { id: 'AddressBookView', x: 100, y: 28 },
+        { id: 'AddressBookControl', x: 100, y: 150 },
+        { id: 'AddressBookModel', x: 100, y: 272 }
+      ];
+      pkgEdges = [
+        { from: 'AddressBookView', to: 'AddressBookControl' },
+        { from: 'AddressBookControl', to: 'AddressBookModel' },
+        { from: 'AddressBookView', to: 'AddressBookModel' }
+      ];
+      pkgSel = null;
+      refreshPkgSels();
+      renderPackages();
+      document.getElementById('pkg-console').innerHTML = `<div class="console-row"><span class="tag t-blue">[READY]</span>AddressBook MVC architecture loaded. Click any package to test impact.</div>`;
+    }
+
+    function refreshPkgSels() {
+      const opts = pkgNodes.map(n => `<option value="${n.id}">${n.id}</option>`).join('');
+      const f = document.getElementById('pkg-from-sel');
+      const t = document.getElementById('pkg-to-sel');
+      f.innerHTML = opts; t.innerHTML = opts;
+      if (pkgNodes.length > 1) t.selectedIndex = 1;
+    }
+
+    function addPackage() {
+      const inp = document.getElementById('pkg-name-in');
+      const name = inp.value.trim().replace(/[^a-zA-Z0-9_]/g, '');
+      if (!name) return showToast('Enter a valid package name');
+      if (pkgNodes.some(n => n.id === name)) return showToast('Package already exists');
+      if (pkgNodes.length >= 6) return showToast('Maximum 6 packages supported');
+      const col = pkgNodes.length >= 3 ? 380 : 100;
+      const row = (pkgNodes.length % 3) * 122 + 28;
+      pkgNodes.push({ id: name, x: col, y: row });
+      inp.value = '';
+      refreshPkgSels();
+      renderPackages();
+      logTo('pkg-console', 't-green', '[ADD]', `Added «subsystem» ${name}.`);
+    }
+
+    function addDependency() {
+      const from = document.getElementById('pkg-from-sel').value;
+      const to = document.getElementById('pkg-to-sel').value;
+      if (from === to) return showToast('Self-dependency not allowed');
+      if (pkgEdges.some(e => e.from === from && e.to === to)) return showToast('Dependency already exists');
+      pkgEdges.push({ from, to });
+      renderPackages();
+      logTo('pkg-console', 't-indigo', '[DEP]', `Added ${from} - - -> ${to}.`);
+    }
+
+    function getImpacted(target) {
+      const set = new Set();
+      const q = [target];
+      while (q.length) {
+        const cur = q.shift();
+        pkgEdges.forEach(e => {
+          if (e.to === cur && !set.has(e.from) && e.from !== target) {
+            set.add(e.from);
+            q.push(e.from);
+          }
+        });
+      }
+      return set;
+    }
+
+    function clickPackage(id) {
+      pkgSel = id;
+      const imp = getImpacted(id);
+      renderPackages();
+      const arr = Array.from(imp);
+      document.getElementById('pkg-inspector').innerHTML = `
+        <h4>Modified: «subsystem» ${id}</h4>
+        <p>${arr.length === 0
+          ? `<strong style="color:var(--emerald)">0 upstream subsystems impacted.</strong> No package depends on ${id}.`
+          : `<strong style="color:var(--rose)">${arr.length} upstream subsystem(s) impacted:</strong> ${arr.map(x => `<span class="code-inline">${x}</span>`).join(', ')}`
+        }</p>
+        <p style="font-size:0.8rem;color:var(--text-muted)">Change ripples backward along incoming dashed dependency arrows.</p>`;
+      logTo('pkg-console', arr.length ? 't-rose' : 't-green', '[MODIFY]', `${id} changed → Impacted: ${arr.length ? arr.join(', ') : 'None'}`);
+    }
+
+    function renderPackages() {
+      const imp = pkgSel ? getImpacted(pkgSel) : new Set();
+      const W = 200, H = 64;
+      const edgesSvg = pkgEdges.map(e => {
+        const a = pkgNodes.find(n => n.id === e.from);
+        const b = pkgNodes.find(n => n.id === e.to);
+        if (!a || !b) return '';
+        const hot = pkgSel && (e.to === pkgSel || imp.has(e.to)) && imp.has(e.from);
+        const st = hot ? 'var(--rose)' : 'var(--svg-line)';
+        const mk = hot ? 'url(#p-hot)' : 'url(#p-arr)';
+        if (e.from === 'AddressBookView' && e.to === 'AddressBookModel') {
+          return `<path d="M ${a.x + W} ${a.y + 44} L ${a.x + W + 44} ${a.y + 44} L ${b.x + W + 44} ${b.y + 44} L ${b.x + W + 4} ${b.y + 44}" fill="none" stroke="${st}" stroke-width="${hot ? 2.4 : 1.7}" stroke-dasharray="6,4" marker-end="${mk}"/>`;
+        }
+        let x1 = a.x + W / 2, y1 = a.y + H / 2 + 8, x2 = b.x + W / 2, y2 = b.y + H / 2 + 8;
+        if (Math.abs(a.x - b.x) < 20) {
+          if (a.y < b.y) { y1 = a.y + H + 14; y2 = b.y - 4; }
+          else { y1 = a.y - 2; y2 = b.y + H + 18; }
+        } else {
+          if (a.x < b.x) { x1 = a.x + W; x2 = b.x - 4; }
+          else { x1 = a.x; x2 = b.x + W + 4; }
+        }
+        return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${st}" stroke-width="${hot ? 2.4 : 1.7}" stroke-dasharray="6,4" marker-end="${mk}"/>`;
+      }).join('');
+
+      const nodesSvg = pkgNodes.map(n => {
+        let st = 'var(--svg-box-stroke)', fill = 'var(--svg-box-fill)', sub = 'var(--text-muted)';
+        if (pkgSel === n.id) { st = 'var(--amber)'; fill = 'var(--amber-soft)'; sub = 'var(--amber)'; }
+        else if (imp.has(n.id)) { st = 'var(--rose)'; fill = 'var(--rose-soft)'; sub = 'var(--rose)'; }
+        else if (pkgSel) { st = 'var(--emerald)'; fill = 'var(--emerald-soft)'; sub = 'var(--emerald)'; }
+        return `<g class="svg-hit" onclick="clickPackage('${n.id}')">
+          <rect x="${n.x}" y="${n.y}" width="64" height="15" rx="3" fill="${fill}" stroke="${st}" stroke-width="1.6"/>
+          <rect x="${n.x}" y="${n.y + 13}" width="${W}" height="${H}" rx="5" fill="${fill}" stroke="${st}" stroke-width="1.9"/>
+          <text x="${n.x + W / 2}" y="${n.y + 36}" text-anchor="middle" fill="${sub}" font-size="11" font-family="monospace">«subsystem»</text>
+          <text x="${n.x + W / 2}" y="${n.y + 56}" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="700">${n.id}</text>
+        </g>`;
+      }).join('');
+
+      document.getElementById('pkg-svg-stage').innerHTML = `<svg viewBox="0 0 620 375">
+        <defs>
+          <marker id="p-arr" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto"><polyline points="2,2 10,6 2,10" fill="none" stroke="var(--svg-line)" stroke-width="1.8"/></marker>
+          <marker id="p-hot" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto"><polyline points="2,2 10,6 2,10" fill="none" stroke="var(--rose)" stroke-width="2"/></marker>
+        </defs>
+        ${edgesSvg}${nodesSvg}
+      </svg>`;
+    }
+
+    /* ========================================================================
+       MODULE 3: CLASS DIAGRAMS
+       ======================================================================== */
+    let aggSimState = 'init'; // 'init' | 'deleted' | 'mutated'
+    let genDisc = 'habitat';
+    let intLollipop = false;
+
+    function switchClassDemo(mode) {
+      ['agg', 'mult', 'gen', 'int'].forEach(k => document.getElementById('btn-cls-' + k).classList.toggle('active', k === mode));
+      const el = document.getElementById('class-demo-stage');
+
+      if (mode === 'agg') {
+        aggSimState = 'init';
+        renderAggComp(el);
+      } else if (mode === 'mult') {
+        el.innerHTML = `<div class="stage"><svg viewBox="0 0 680 280">
+          <defs><marker id="c-dir" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto"><polyline points="2,2 10,6 2,10" fill="none" stroke="var(--accent)" stroke-width="1.8"/></marker></defs>
+          <!-- Employee worksFor Company -->
+          <rect x="24" y="22" width="128" height="38" rx="5" fill="var(--svg-box-fill)" stroke="var(--svg-box-stroke)" stroke-width="1.7"/>
+          <text x="88" y="46" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="700">Employee</text>
+          <line x1="152" y1="41" x2="300" y2="41" stroke="var(--svg-line)" stroke-width="1.7"/>
+          <text x="163" y="33" fill="var(--amber)" font-size="12" font-weight="700">*</text>
+          <text x="226" y="33" text-anchor="middle" fill="var(--svg-text-sub)" font-size="11.5">worksFor</text>
+          <text x="286" y="33" fill="var(--amber)" font-size="12" font-weight="700">1</text>
+          <rect x="300" y="22" width="128" height="38" rx="5" fill="var(--svg-box-fill)" stroke="var(--svg-box-stroke)" stroke-width="1.7"/>
+          <text x="364" y="46" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="700">Company</text>
+
+          <!-- Day -> Note -->
+          <rect x="24" y="96" width="128" height="38" rx="5" fill="var(--svg-box-fill)" stroke="var(--accent)" stroke-width="1.7"/>
+          <text x="88" y="120" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="700">Day</text>
+          <line x1="152" y1="115" x2="296" y2="115" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#c-dir)"/>
+          <text x="163" y="107" fill="var(--amber)" font-size="12" font-weight="700">1</text>
+          <text x="226" y="107" text-anchor="middle" fill="var(--accent)" font-size="11">unidirectional</text>
+          <text x="282" y="107" fill="var(--amber)" font-size="12" font-weight="700">*</text>
+          <rect x="300" y="96" width="128" height="38" rx="5" fill="var(--svg-box-fill)" stroke="var(--accent)" stroke-width="1.7"/>
+          <text x="364" y="120" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="700">Note</text>
+
+          <!-- Reflexive Course -->
+          <rect x="165" y="186" width="130" height="44" rx="5" fill="var(--svg-box-fill)" stroke="var(--indigo)" stroke-width="2"/>
+          <text x="230" y="213" text-anchor="middle" fill="var(--svg-text)" font-size="13.5" font-weight="700">Course</text>
+          <path d="M 165 202 L 105 202 L 105 256 L 200 256 L 200 230" fill="none" stroke="var(--svg-line)" stroke-width="1.7"/>
+          <text x="98" y="196" text-anchor="end" fill="var(--svg-text-sub)" font-size="11">successor</text>
+          <text x="152" y="196" fill="var(--amber)" font-size="12" font-weight="700">*</text>
+          <text x="188" y="249" fill="var(--amber)" font-size="12" font-weight="700">*</text>
+          <text x="150" y="271" text-anchor="middle" fill="var(--svg-text-sub)" font-size="11">prerequisite</text>
+          <path d="M 295 198 L 352 198 L 352 222 L 295 222" fill="none" stroke="var(--svg-line)" stroke-width="1.7"/>
+          <text x="302" y="192" fill="var(--amber)" font-size="12" font-weight="700">*</text>
+          <text x="302" y="238" fill="var(--amber)" font-size="12" font-weight="700">*</text>
+          <text x="362" y="214" fill="var(--svg-text-sub)" font-size="11.5">isMutuallyExclusiveWith</text>
+
+          <!-- Notes -->
+          <rect x="462" y="22" width="198" height="122" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
+          <text x="478" y="46" fill="var(--accent)" font-size="12" font-weight="700">Notation Highlights</text>
+          <text x="478" y="68" fill="var(--svg-text-sub)" font-size="11">• Multiplicity: 1, *, 0..1, 0,3..8</text>
+          <text x="478" y="88" fill="var(--svg-text-sub)" font-size="11">• Arrowhead limits navigability</text>
+          <text x="478" y="108" fill="var(--svg-text-sub)" font-size="11">• Reflexive links instances of</text>
+          <text x="486" y="124" fill="var(--svg-text-sub)" font-size="11">the same class via roles</text>
+        </svg></div>`;
+      } else if (mode === 'gen') {
+        renderGenDemo(el);
+      } else {
+        renderIntDemo(el);
+      }
+    }
+
+    function renderAggComp(el) {
+      const isDel = aggSimState === 'deleted';
+      const isMut = aggSimState === 'mutated';
+      const addrLabel = isMut ? 'a: Address ("42 Oak Ave")' : 'a: Address ("10 Main St")';
+      el.innerHTML = `
+        <div class="toolbar" style="justify-content:space-between;">
+          <span style="font-size:0.83rem;color:var(--text-secondary)">Simulate lifecycle and shared-reference behavior in memory:</span>
+          <div class="btn-row">
+            <button class="btn sm rose" onclick="aggSimState='deleted';renderAggComp(document.getElementById('class-demo-stage'))">Delete Whole (o1 &amp; b1)</button>
+            <button class="btn sm amber" onclick="aggSimState='mutated';renderAggComp(document.getElementById('class-demo-stage'))">Mutate Shared Part</button>
+            <button class="btn sm" onclick="aggSimState='init';renderAggComp(document.getElementById('class-demo-stage'))">Reset Memory</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="inspector">
+            <h4 style="color:var(--accent)">Aggregation (Hollow Diamond ◇ — Shared)</h4>
+            <div class="stage" style="margin:8px 0;">
+              <svg viewBox="0 0 360 150">
+                <!-- UML -->
+                <rect x="14" y="8" width="90" height="30" rx="4" fill="var(--svg-box-fill)" stroke="var(--accent)" stroke-width="1.6"/>
+                <text x="59" y="27" text-anchor="middle" fill="var(--svg-text)" font-size="12" font-weight="700">Order</text>
+                <polygon points="104,23 116,16 128,23 116,30" fill="var(--svg-box-fill)" stroke="var(--accent)" stroke-width="1.8"/>
+                <line x1="128" y1="23" x2="246" y2="23" stroke="var(--svg-line)" stroke-width="1.6"/>
+                <text x="136" y="16" fill="var(--amber)" font-size="11" font-weight="700">*</text>
+                <text x="234" y="16" fill="var(--amber)" font-size="11" font-weight="700">1</text>
+                <rect x="246" y="8" width="98" height="30" rx="4" fill="var(--svg-box-fill)" stroke="var(--accent)" stroke-width="1.6"/>
+                <text x="295" y="27" text-anchor="middle" fill="var(--svg-text)" font-size="12" font-weight="700">Address</text>
+
+                <!-- Heap Objects -->
+                <rect x="14" y="58" width="92" height="30" rx="5" fill="${isDel ? 'var(--rose-soft)' : 'var(--svg-box-fill)'}" stroke="${isDel ? 'var(--rose)' : 'var(--accent)'}" stroke-dasharray="${isDel ? '4,3' : 'none'}"/>
+                <text x="60" y="77" text-anchor="middle" fill="${isDel ? 'var(--rose)' : 'var(--svg-text)'}" font-size="11" font-weight="700">${isDel ? 'o1 (DELETED)' : 'o1: Order'}</text>
+
+                <rect x="14" y="106" width="92" height="30" rx="5" fill="var(--svg-box-fill)" stroke="var(--accent)"/>
+                <text x="60" y="125" text-anchor="middle" fill="var(--svg-text)" font-size="11" font-weight="700">o2: Order</text>
+
+                ${!isDel ? `<line x1="106" y1="73" x2="180" y2="95" stroke="var(--emerald)" stroke-width="1.8"/>` : ''}
+                <line x1="106" y1="121" x2="180" y2="103" stroke="var(--emerald)" stroke-width="1.8"/>
+
+                <rect x="180" y="80" width="166" height="36" rx="5" fill="${isMut ? 'var(--amber-soft)' : 'var(--emerald-soft)'}" stroke="${isMut ? 'var(--amber)' : 'var(--emerald)'}" stroke-width="1.8"/>
+                <text x="263" y="102" text-anchor="middle" fill="var(--svg-text)" font-size="10.5" font-weight="700">${addrLabel}</text>
+              </svg>
+            </div>
+            <p style="font-size:0.82rem;">${isDel ? '<strong style="color:var(--emerald)">Address survives!</strong> Deleting o1 does not destroy the shared Address still referenced by o2.' : (isMut ? '<strong style="color:var(--amber)">Shared Mutation!</strong> Updating Address immediately reflects in both o1 and o2.' : 'Passed via constructor: <span class="code-inline">new Order(a)</span>.')}</p>
+            <div class="code-block">class Order {
+  private Address addr;
+  public Order(Address a) { addr = a; }
+}</div>
+          </div>
+
+          <div class="inspector">
+            <h4 style="color:var(--indigo)">Composition (Filled Diamond ◆ — Exclusive)</h4>
+            <div class="stage" style="margin:8px 0;">
+              <svg viewBox="0 0 360 150">
+                <!-- UML -->
+                <rect x="14" y="8" width="90" height="30" rx="4" fill="var(--svg-box-fill)" stroke="var(--indigo)" stroke-width="1.6"/>
+                <text x="59" y="27" text-anchor="middle" fill="var(--svg-text)" font-size="12" font-weight="700">Building</text>
+                <polygon points="104,23 116,16 128,23 116,30" fill="var(--indigo)" stroke="var(--indigo)" stroke-width="1.8"/>
+                <line x1="128" y1="23" x2="246" y2="23" stroke="var(--svg-line)" stroke-width="1.6"/>
+                <text x="136" y="16" fill="var(--amber)" font-size="11" font-weight="700">1</text>
+                <text x="234" y="16" fill="var(--amber)" font-size="11" font-weight="700">*</text>
+                <rect x="246" y="8" width="98" height="30" rx="4" fill="var(--svg-box-fill)" stroke="var(--indigo)" stroke-width="1.6"/>
+                <text x="295" y="27" text-anchor="middle" fill="var(--svg-text)" font-size="12" font-weight="700">Room</text>
+
+                <!-- Heap Objects -->
+                <rect x="14" y="58" width="96" height="30" rx="5" fill="${isDel ? 'var(--rose-soft)' : 'var(--svg-box-fill)'}" stroke="${isDel ? 'var(--rose)' : 'var(--indigo)'}" stroke-dasharray="${isDel ? '4,3' : 'none'}"/>
+                <text x="62" y="77" text-anchor="middle" fill="${isDel ? 'var(--rose)' : 'var(--svg-text)'}" font-size="11" font-weight="700">${isDel ? 'b1 (DELETED)' : 'b1: Building'}</text>
+
+                <rect x="14" y="106" width="96" height="30" rx="5" fill="var(--svg-box-fill)" stroke="var(--indigo)"/>
+                <text x="62" y="125" text-anchor="middle" fill="var(--svg-text)" font-size="11" font-weight="700">b2: Building</text>
+
+                <line x1="110" y1="73" x2="188" y2="73" stroke="${isDel ? 'var(--rose)' : 'var(--indigo)'}" stroke-width="1.8" stroke-dasharray="${isDel ? '4,3' : 'none'}"/>
+                <line x1="110" y1="121" x2="188" y2="121" stroke="var(--indigo)" stroke-width="1.8"/>
+
+                <rect x="188" y="58" width="156" height="30" rx="5" fill="${isDel ? 'var(--rose-soft)' : (isMut ? 'var(--amber-soft)' : 'var(--indigo-soft)')}" stroke="${isDel ? 'var(--rose)' : 'var(--indigo)'}" stroke-dasharray="${isDel ? '4,3' : 'none'}"/>
+                <text x="266" y="77" text-anchor="middle" fill="${isDel ? 'var(--rose)' : 'var(--svg-text)'}" font-size="10.5" font-weight="700">${isDel ? 'r1 (DESTROYED!)' : (isMut ? 'r1: Room (edited)' : 'r1: Room (private)')}</text>
+
+                <rect x="188" y="106" width="156" height="30" rx="5" fill="var(--indigo-soft)" stroke="var(--indigo)"/>
+                <text x="266" y="125" text-anchor="middle" fill="var(--svg-text)" font-size="10.5" font-weight="700">r2: Room (isolated)</text>
+              </svg>
+            </div>
+            <p style="font-size:0.82rem;">${isDel ? '<strong style="color:var(--rose)">Cascading Destruction!</strong> Deleting b1 also destroys its exclusive Room r1; b2 and r2 remain untouched.' : (isMut ? '<strong style="color:var(--emerald)">Isolated!</strong> Modifying b1\'s room has zero effect on b2\'s room.' : 'Constructed internally: <span class="code-inline">livingRoom = new Room()</span>.')}</p>
+            <div class="code-block">class Building {
+  private Room livingRoom;
+  public Building() { livingRoom = new Room(); }
+}</div>
+          </div>
+        </div>`;
+    }
+
+    function renderGenDemo(el) {
+      const sub1 = genDisc === 'habitat' ? 'AquaticAnimal' : 'Carnivore';
+      const sub2 = genDisc === 'habitat' ? 'LandAnimal' : 'Herbivore';
+      el.innerHTML = `
+        <div class="toolbar">
+          <span style="font-size:0.83rem;font-weight:600;color:var(--text-secondary)">Select Discriminator:</span>
+          <button class="btn sm ${genDisc==='habitat'?'active':''}" onclick="genDisc='habitat';renderGenDemo(document.getElementById('class-demo-stage'))">habitat</button>
+          <button class="btn sm ${genDisc==='typeOfFood'?'active':''}" onclick="genDisc='typeOfFood';renderGenDemo(document.getElementById('class-demo-stage'))">typeOfFood</button>
+        </div>
+        <div class="stage"><svg viewBox="0 0 560 210" style="max-width:560px;margin:0 auto;">
+          <defs><marker id="g-tri" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="12" markerHeight="12" orient="auto"><polygon points="1,1 13,7 1,13" fill="var(--svg-box-fill)" stroke="var(--accent)" stroke-width="1.8"/></marker></defs>
+          <rect x="215" y="18" width="130" height="40" rx="5" fill="var(--svg-box-fill)" stroke="var(--accent)" stroke-width="2"/>
+          <text x="280" y="43" text-anchor="middle" fill="var(--svg-text)" font-size="14" font-weight="700">Animal</text>
+          <path d="M 165 148 L 165 104 L 280 104 L 280 62" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#g-tri)"/>
+          <path d="M 395 148 L 395 104 L 280 104" fill="none" stroke="var(--accent)" stroke-width="1.8"/>
+          <text x="294" y="88" fill="var(--amber)" font-size="12.5" font-weight="700" font-style="italic">${genDisc}</text>
+          <rect x="95" y="148" width="140" height="40" rx="5" fill="var(--svg-box-fill)" stroke="var(--svg-box-stroke)" stroke-width="1.7"/>
+          <text x="165" y="173" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="600">${sub1}</text>
+          <rect x="325" y="148" width="140" height="40" rx="5" fill="var(--svg-box-fill)" stroke="var(--svg-box-stroke)" stroke-width="1.7"/>
+          <text x="395" y="173" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="600">${sub2}</text>
+        </svg></div>`;
+    }
+
+    function renderIntDemo(el) {
+      el.innerHTML = `
+        <div class="toolbar">
+          <label class="toggle-lbl"><input type="checkbox" ${intLollipop?'checked':''} onchange="intLollipop=this.checked;renderIntDemo(document.getElementById('class-demo-stage'))" /> Show Compact Lollipop Notation</label>
+        </div>
+        <div class="stage"><svg viewBox="0 0 680 235">
+          <defs>
+            <marker id="i-real" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="11" markerHeight="11" orient="auto"><polygon points="1,1 13,7 1,13" fill="var(--svg-box-fill)" stroke="var(--emerald)" stroke-width="1.8"/></marker>
+            <marker id="i-gen" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="11" markerHeight="11" orient="auto"><polygon points="1,1 13,7 1,13" fill="var(--svg-box-fill)" stroke="var(--svg-box-stroke)" stroke-width="1.8"/></marker>
+          </defs>
+          <rect x="46" y="20" width="128" height="38" rx="5" fill="var(--svg-box-fill)" stroke="var(--svg-box-stroke)" stroke-width="1.7"/>
+          <text x="110" y="44" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="700">Person</text>
+          <line x1="110" y1="168" x2="110" y2="62" stroke="var(--svg-box-stroke)" stroke-width="1.7" marker-end="url(#i-gen)"/>
+          <rect x="46" y="168" width="128" height="40" rx="5" fill="var(--svg-box-fill)" stroke="var(--accent)" stroke-width="2"/>
+          <text x="110" y="193" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="700">Employee</text>
+
+          <rect x="506" y="20" width="128" height="38" rx="5" fill="var(--svg-box-fill)" stroke="var(--svg-box-stroke)" stroke-width="1.7"/>
+          <text x="570" y="44" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="700">Machine</text>
+          <line x1="570" y1="168" x2="570" y2="62" stroke="var(--svg-box-stroke)" stroke-width="1.7" marker-end="url(#i-gen)"/>
+          <rect x="506" y="168" width="128" height="40" rx="5" fill="var(--svg-box-fill)" stroke="var(--accent)" stroke-width="2"/>
+          <text x="570" y="193" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="700">ATM</text>
+
+          ${intLollipop ? `
+            <line x1="174" y1="188" x2="240" y2="188" stroke="var(--emerald)" stroke-width="2"/>
+            <circle cx="250" cy="188" r="10" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-width="2"/>
+            <text x="250" y="170" text-anchor="middle" fill="var(--emerald)" font-size="11.5" font-weight="700">Cashier</text>
+            <line x1="506" y1="188" x2="440" y2="188" stroke="var(--emerald)" stroke-width="2"/>
+            <circle cx="430" cy="188" r="10" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-width="2"/>
+            <text x="430" y="170" text-anchor="middle" fill="var(--emerald)" font-size="11.5" font-weight="700">Cashier</text>
+          ` : `
+            <rect x="265" y="16" width="150" height="88" rx="5" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-width="1.9"/>
+            <text x="340" y="35" text-anchor="middle" fill="var(--emerald)" font-size="11" font-family="monospace">«interface»</text>
+            <text x="340" y="53" text-anchor="middle" fill="var(--svg-text)" font-size="13" font-weight="700">Cashier</text>
+            <line x1="265" y1="62" x2="415" y2="62" stroke="var(--emerald)" stroke-width="1.3"/>
+            <text x="280" y="80" fill="var(--svg-text-sub)" font-size="11.5" font-family="monospace">+ withdraw()</text>
+            <text x="280" y="96" fill="var(--svg-text-sub)" font-size="11.5" font-family="monospace">+ deposit()</text>
+            <path d="M 174 188 L 340 188 L 340 108" fill="none" stroke="var(--emerald)" stroke-width="1.9" stroke-dasharray="6,4" marker-end="url(#i-real)"/>
+            <path d="M 506 188 L 340 188" fill="none" stroke="var(--emerald)" stroke-width="1.9" stroke-dasharray="6,4"/>
+          `}
+        </svg></div>`;
+    }
+
+    // Live UML Class Box Builder
+    let cbAttrs = [
+      { vis: '-', name: 'height', type: 'int' },
+      { vis: '-', name: 'width', type: 'int' }
+    ];
+    let cbOps = [
+      { vis: '+', name: 'getArea', params: '', ret: 'int' },
+      { vis: '+', name: 'resize', params: 'w: int, h: int', ret: 'void' }
+    ];
+
+    function renderClassRows() {
+      document.getElementById('cb-attr-rows').innerHTML = cbAttrs.map((a, i) => `
+        <div class="row-item">
+          <select class="select" style="width:54px;" onchange="cbAttrs[${i}].vis=this.value;renderClassBuilder()">
+            <option value="-" ${a.vis==='-'?'selected':''}>-</option>
+            <option value="+" ${a.vis==='+'?'selected':''}>+</option>
+            <option value="#" ${a.vis==='#'?'selected':''}>#</option>
+          </select>
+          <input class="input" value="${esc(a.name)}" placeholder="name" oninput="cbAttrs[${i}].name=this.value;renderClassBuilder()"/>
+          <input class="input" value="${esc(a.type)}" placeholder="type" style="width:100px;" oninput="cbAttrs[${i}].type=this.value;renderClassBuilder()"/>
+          <button class="btn sm rose" onclick="cbAttrs.splice(${i},1);renderClassRows();renderClassBuilder()">×</button>
+        </div>`).join('');
+
+      document.getElementById('cb-op-rows').innerHTML = cbOps.map((o, i) => `
+        <div class="row-item">
+          <select class="select" style="width:54px;" onchange="cbOps[${i}].vis=this.value;renderClassBuilder()">
+            <option value="+" ${o.vis==='+'?'selected':''}>+</option>
+            <option value="-" ${o.vis==='-'?'selected':''}>-</option>
+            <option value="#" ${o.vis==='#'?'selected':''}>#</option>
+          </select>
+          <input class="input" value="${esc(o.name)}" placeholder="method" oninput="cbOps[${i}].name=this.value;renderClassBuilder()"/>
+          <input class="input" value="${esc(o.params)}" placeholder="params" oninput="cbOps[${i}].params=this.value;renderClassBuilder()"/>
+          <input class="input" value="${esc(o.ret)}" placeholder="ret" style="width:76px;" oninput="cbOps[${i}].ret=this.value;renderClassBuilder()"/>
+          <button class="btn sm rose" onclick="cbOps.splice(${i},1);renderClassRows();renderClassBuilder()">×</button>
+        </div>`).join('');
+    }
+
+    function addClassRow(kind) {
+      if (kind === 'attr') cbAttrs.push({ vis: '-', name: 'field', type: 'String' });
+      else cbOps.push({ vis: '+', name: 'compute', params: '', ret: 'void' });
+      renderClassRows();
+      renderClassBuilder();
+    }
+
+    function renderClassBuilder() {
+      const clsName = document.getElementById('cb-name').value.trim() || 'ClassName';
+      const attrLines = cbAttrs.map(a => `${a.vis} ${a.name}: ${a.type}`);
+      const opLines = cbOps.map(o => `${o.vis} ${o.name}(${o.params})${o.ret ? ': ' + o.ret : ''}`);
+      const lh = 21, headH = 40;
+      const aH = Math.max(28, attrLines.length * lh + 16);
+      const oH = Math.max(28, opLines.length * lh + 16);
+      const totalH = headH + aH + oH;
+
+      document.getElementById('cb-svg-stage').innerHTML = `<svg viewBox="0 0 340 ${totalH + 24}" style="max-width:340px;">
+        <rect x="16" y="12" width="308" height="${totalH}" rx="6" fill="var(--svg-box-fill)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="170" y="37" text-anchor="middle" fill="var(--svg-text)" font-size="14.5" font-weight="700">${esc(clsName)}</text>
+        <line x1="16" y1="${12 + headH}" x2="324" y2="${12 + headH}" stroke="var(--border-strong)" stroke-width="1.5"/>
+        ${attrLines.map((l, i) => `<text x="28" y="${12 + headH + 20 + i * lh}" fill="var(--svg-text-sub)" font-size="12" font-family="monospace">${esc(l)}</text>`).join('')}
+        <line x1="16" y1="${12 + headH + aH}" x2="324" y2="${12 + headH + aH}" stroke="var(--border-strong)" stroke-width="1.5"/>
+        ${opLines.map((l, i) => `<text x="28" y="${12 + headH + aH + 20 + i * lh}" fill="var(--accent)" font-size="12" font-family="monospace">${esc(l)}</text>`).join('')}
+      </svg>`;
+    }
+
+    function copyClassBox() {
+      const clsName = document.getElementById('cb-name').value.trim();
+      const a = cbAttrs.map(x => `  ${x.vis} ${x.name}: ${x.type}`).join('\n');
+      const o = cbOps.map(x => `  ${x.vis} ${x.name}(${x.params}): ${x.ret}`).join('\n');
+      copySafe(`Class ${clsName}\nAttributes:\n${a}\nOperations:\n${o}`, 'UML Class signature copied');
+    }
+
+    /* ========================================================================
+       MODULE 4: SEQUENCE DIAGRAMS
+       ======================================================================== */
+    let seqSc = 'opt', seqIdx = 0, seqAuto = null;
+    let seqPrereq = true, seqPurchases = 3, seqAlt = 'cond1';
+    const purchasePrices = [
+      { qty: 2, price: 15 },
+      { qty: 1, price: 40 },
+      { qty: 3, price: 10 },
+      { qty: 4, price: 8 },
+      { qty: 2, price: 25 }
+    ];
+
+    function stopSeqAuto() {
+      clearInterval(seqAuto); seqAuto = null;
+      const b = document.getElementById('btn-seq-auto');
+      if (b) b.textContent = 'Auto-Play';
+    }
+
+    function selectSeq(sc) {
+      stopSeqAuto(); seqSc = sc; seqIdx = 0;
+      ['opt', 'loop', 'alt'].forEach(k => document.getElementById('btn-seq-' + k).classList.toggle('active', k === sc));
+      renderSeqToolbar();
+      renderSeq();
+    }
+
+    function getSeqSteps() {
+      if (seqSc === 'opt') {
+        const s = [
+          { from: 0, to: 1, y: 95, lbl: 'requestToRegister(aStudent)', note: ':GUI invokes requestToRegister(aStudent) on :CourseSection.' },
+          { from: 1, to: 3, y: 135, lbl: 'prereq := getPrerequisite()', note: ':CourseSection queries :Course for required prerequisite.' },
+          { from: 1, to: 2, y: 175, lbl: `hasPrerequisite := hasPassedCourse(prereq) [${seqPrereq}]`, note: `aStudent evaluates hasPassedCourse(prereq) → returns ${seqPrereq}.` }
+        ];
+        if (seqPrereq) {
+          s.push(
+            { from: 1, to: 4, y: 238, lbl: 'create', dashed: true, note: 'Guard [hasPrerequisite] TRUE → :CourseSection creates :Registration.' },
+            { from: 4, to: 2, y: 282, lbl: 'addToSchedule()', note: ':Registration calls addToSchedule() on aStudent.' },
+            { from: 4, to: 1, y: 320, lbl: 'addToRegistrationList()', note: ':Registration calls addToRegistrationList() on :CourseSection.' }
+          );
+        } else {
+          s.push({ from: 1, to: 0, y: 356, lbl: 'return (opt skipped)', dashed: true, note: 'Guard [hasPrerequisite] FALSE → opt fragment skipped; returns to :GUI.' });
+        }
+        return s;
+      } else if (seqSc === 'loop') {
+        const s = [{ from: 0, to: 1, y: 95, lbl: 'computeTotal()', note: 'Actor calls computeTotal() on :Bill (running total = $0).' }];
+        let running = 0;
+        for (let i = 0; i < seqPurchases; i++) {
+          const item = purchasePrices[i];
+          const sub = item.qty * item.price;
+          s.push(
+            { from: 1, to: 2, y: 176, lbl: `getSubtotal() [iter ${i + 1}/${seqPurchases}]`, note: `Iteration ${i + 1}: :Bill calls getSubtotal() on :Purchase #${i + 1} (qty=${item.qty}).` },
+            { from: 2, to: 3, y: 224, lbl: `getUnitPrice() -> $${item.price}`, note: `Iteration ${i + 1}: :Item returns $${item.price}. Subtotal = $${sub} → Running Total = $${running += sub}.` }
+          );
+        }
+        return s;
+      } else {
+        if (seqAlt === 'cond1') return [
+          { from: 0, to: 1, y: 122, lbl: 'message1(params)', note: '[condition1] TRUE → sender sends message1(params) to receiver1.' },
+          { from: 0, to: 2, y: 162, lbl: 'message2(params)', note: '[condition1] TRUE → sender sends message2(params) to receiver2.' }
+        ];
+        if (seqAlt === 'cond2') return [
+          { from: 0, to: 1, y: 238, lbl: 'message3(params)', note: '[condition2] TRUE → sender sends message3(params) to receiver1.' }
+        ];
+        return [{ from: 0, to: 2, y: 312, lbl: 'message4(params)', note: '[else] branch taken → sender sends message4(params) to receiver2.' }];
+      }
+    }
+
+    function renderSeqToolbar() {
+      let ctrl = '';
+      if (seqSc === 'opt') {
+        ctrl = `<label class="toggle-lbl"><input type="checkbox" ${seqPrereq?'checked':''} onchange="seqPrereq=this.checked;seqIdx=0;stopSeqAuto();renderSeq()"/> [hasPrerequisite] = true</label>`;
+      } else if (seqSc === 'loop') {
+        ctrl = `<label class="toggle-lbl">numPurchases: <input type="range" min="1" max="5" value="${seqPurchases}" oninput="seqPurchases=+this.value;document.getElementById('seq-n').textContent=this.value;seqIdx=0;stopSeqAuto();renderSeq()"/> <strong id="seq-n">${seqPurchases}</strong></label>`;
+      } else {
+        ctrl = `<label class="toggle-lbl">Branch: <select class="select" style="width:130px;" onchange="seqAlt=this.value;seqIdx=0;stopSeqAuto();renderSeq()">
+          <option value="cond1" ${seqAlt==='cond1'?'selected':''}>[condition1]</option>
+          <option value="cond2" ${seqAlt==='cond2'?'selected':''}>[condition2]</option>
+          <option value="else" ${seqAlt==='else'?'selected':''}>[else]</option>
+        </select></label>`;
+      }
+      document.getElementById('seq-toolbar').innerHTML = `
+        ${ctrl}
+        <span style="color:var(--border-strong)">|</span>
+        <button class="btn sm" onclick="if(seqIdx>0){seqIdx--;renderSeq();}">Step Back</button>
+        <button class="btn sm emerald" onclick="const s=getSeqSteps();if(seqIdx<s.length){seqIdx++;renderSeq();}">Step Forward</button>
+        <button class="btn sm primary" id="btn-seq-auto" onclick="toggleSeqAuto()">Auto-Play</button>
+        <button class="btn sm" onclick="seqIdx=0;stopSeqAuto();renderSeq()">Reset</button>`;
+    }
+
+    function toggleSeqAuto() {
+      if (seqAuto) return stopSeqAuto();
+      const s = getSeqSteps();
+      if (seqIdx >= s.length) seqIdx = 0;
+      document.getElementById('btn-seq-auto').textContent = 'Pause';
+      seqAuto = setInterval(() => {
+        const st = getSeqSteps();
+        if (seqIdx < st.length) { seqIdx++; renderSeq(); }
+        else stopSeqAuto();
+      }, 1000);
+    }
+
+    function renderSeq() {
+      const steps = getSeqSteps();
+      let lines = [], frag = '';
+      if (seqSc === 'opt') {
+        lines = [
+          { x: 75, n: ':GUI' }, { x: 215, n: ':CourseSection' },
+          { x: 470, n: 'aStudent:Student' }, { x: 620, n: ':Course' },
+          { x: 348, n: ':Registration', top: 222 }
+        ];
+        frag = `<rect x="165" y="198" width="356" height="142" rx="4" fill="var(--accent-soft)" fill-opacity="0.4" stroke="${seqPrereq?'var(--accent)':'var(--border-strong)'}" stroke-width="1.6"/>
+          <polygon points="165,198 210,198 200,217 165,217" fill="var(--svg-box-fill)" stroke="var(--accent)"/>
+          <text x="174" y="211" fill="var(--accent)" font-size="11" font-weight="700">opt</text>
+          <text x="218" y="213" fill="var(--amber)" font-size="11" font-family="monospace" font-weight="700">[hasPrerequisite]</text>`;
+      } else if (seqSc === 'loop') {
+        lines = [{ x: 80, n: 'Actor' }, { x: 235, n: ':Bill' }, { x: 430, n: ':Purchase' }, { x: 605, n: ':Item' }];
+        frag = `<rect x="172" y="130" width="484" height="132" rx="4" fill="var(--indigo-soft)" fill-opacity="0.4" stroke="var(--indigo)" stroke-width="1.6"/>
+          <polygon points="172,130 222,130 212,149 172,149" fill="var(--svg-box-fill)" stroke="var(--indigo)"/>
+          <text x="180" y="143" fill="var(--indigo)" font-size="11" font-weight="700">loop</text>
+          <text x="230" y="145" fill="var(--amber)" font-size="11" font-family="monospace" font-weight="700">[0..${seqPurchases} purchases]</text>`;
+      } else {
+        lines = [{ x: 110, n: 'sender' }, { x: 350, n: 'receiver1' }, { x: 580, n: 'receiver2' }];
+        frag = `<rect x="60" y="82" width="580" height="258" rx="4" fill="var(--emerald-soft)" fill-opacity="0.35" stroke="var(--emerald)" stroke-width="1.6"/>
+          <polygon points="60,82 104,82 94,101 60,101" fill="var(--svg-box-fill)" stroke="var(--emerald)"/>
+          <text x="70" y="95" fill="var(--emerald)" font-size="11" font-weight="700">alt</text>
+          <text x="114" y="97" fill="var(--amber)" font-size="11" font-family="monospace" font-weight="700">[condition1]</text>
+          <line x1="60" y1="196" x2="640" y2="196" stroke="var(--border-strong)" stroke-dasharray="6,4"/>
+          <text x="72" y="214" fill="var(--amber)" font-size="11" font-family="monospace" font-weight="700">[condition2]</text>
+          <line x1="60" y1="274" x2="640" y2="274" stroke="var(--border-strong)" stroke-dasharray="6,4"/>
+          <text x="72" y="292" fill="var(--amber)" font-size="11" font-family="monospace" font-weight="700">[else]</text>`;
+      }
+
+      const lifeSvg = lines.map(l => {
+        const ty = l.top || 22;
+        const bw = Math.max(82, l.n.length * 7.8 + 18);
+        return `<line x1="${l.x}" y1="${ty + 32}" x2="${l.x}" y2="372" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="5,5"/>
+          <rect x="${l.x - bw / 2}" y="${ty}" width="${bw}" height="32" rx="5" fill="var(--svg-box-fill)" stroke="var(--svg-box-stroke)" stroke-width="1.7"/>
+          <text x="${l.x}" y="${ty + 20}" text-anchor="middle" fill="var(--svg-text)" font-size="11.5" font-weight="700" text-decoration="underline">${l.n}</text>`;
+      }).join('');
+
+      const arrSvg = steps.map((s, i) => {
+        const cur = i === seqIdx - 1;
+        const done = i < seqIdx;
+        const x1 = lines[s.from].x, x2 = lines[s.to].x;
+        const col = cur ? 'var(--accent)' : (done ? 'var(--emerald)' : 'var(--svg-line)');
+        const mk = cur ? 'url(#sq-cur)' : (done ? 'url(#sq-done)' : 'url(#sq-dim)');
+        const mx = (x1 + x2) / 2;
+        const off = x2 > x1 ? -8 : 8;
+        return `<g opacity="${done || cur ? 1 : 0.42}">
+          ${cur ? `<rect x="${x2 - 6}" y="${s.y - 6}" width="12" height="28" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>` : ''}
+          <line x1="${x1}" y1="${s.y}" x2="${x2 + off}" y2="${s.y}" stroke="${col}" stroke-width="${cur ? 2.5 : 1.6}" ${s.dashed ? 'stroke-dasharray="6,4"' : ''} marker-end="${mk}"/>
+          <rect x="${mx - 98}" y="${s.y - 20}" width="196" height="16" rx="3" fill="var(--svg-label-bg)" fill-opacity="0.9"/>
+          <text x="${mx}" y="${s.y - 8}" text-anchor="middle" fill="${cur ? 'var(--accent)' : 'var(--svg-text)'}" font-size="11" font-weight="${cur ? '700' : '500'}">${s.lbl}</text>
+        </g>`;
+      }).join('');
+
+      document.getElementById('seq-svg-stage').innerHTML = `<svg viewBox="0 0 700 384">
+        <defs>
+          <marker id="sq-cur" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><polygon points="0,1 10,5 0,9" fill="var(--accent)"/></marker>
+          <marker id="sq-done" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><polygon points="0,1 10,5 0,9" fill="var(--emerald)"/></marker>
+          <marker id="sq-dim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><polygon points="0,1 10,5 0,9" fill="var(--svg-line)"/></marker>
+        </defs>
+        ${frag}${lifeSvg}${arrSvg}
+      </svg>`;
+
+      const con = document.getElementById('seq-console');
+      if (seqIdx === 0) {
+        con.innerHTML = `<div class="console-row"><span class="tag t-blue">[READY]</span>Step 0 / ${steps.length}. Click Step Forward or Auto-Play.</div>`;
+      } else {
+        con.innerHTML = steps.slice(0, seqIdx).reverse().map((st, idx) =>
+          `<div class="console-row"><span class="tag ${idx===0?'t-blue':'t-green'}">[STEP ${seqIdx - idx}/${steps.length}]</span>${st.note}</div>`
+        ).join('');
+      }
+    }
+
+    /* ========================================================================
+       MODULE 5: STATE DIAGRAMS
+       ======================================================================== */
+    let smMode = 'traffic';
+    let trVer = 'a'; // 'a' = triggered, 'b' = fixed timer
+    let trState = 'RedLight';
+    let trElapsed = 0;
+    let musicState = 'Waiting'; // Waiting | Propose | Playing
+    let tttBoard = Array(9).fill('');
+    let tttState = 'XTurn';
+
+    function selectSM(m) {
+      smMode = m;
+      ['traffic', 'music', 'ttt'].forEach(k => document.getElementById('btn-sm-' + k).classList.toggle('active', k === m));
+      document.getElementById('sm-console').innerHTML = '';
+      renderSM();
+    }
+
+    function setTrafficVer(v) {
+      trVer = v; trState = 'RedLight'; trElapsed = 0;
+      document.getElementById('sm-console').innerHTML = '';
+      logTo('sm-console', 't-blue', '[INIT]', `Traffic Light Version (${v}) initialized in RedLight.`);
+      renderSM();
+    }
+
+    function fireTraffic(evt) {
+      if (evt === 'after30' && trState === 'RedLight') {
+        trState = trVer === 'a' ? 'GreenLightNoTrigger' : 'GreenLight';
+        trElapsed = 0;
+        logTo('sm-console', 't-green', '[after(30s)]', `RedLight ──▶ ${trState}`);
+      } else if (evt === 'vehicle' && trVer === 'a' && trState === 'GreenLightNoTrigger') {
+        trState = 'GreenLightChangeTriggered';
+        trElapsed = 0;
+        logTo('sm-console', 't-amber', '[vehicleWaitingToTurn]', 'GreenLightNoTrigger ──▶ GreenLightChangeTriggered');
+      } else if (evt === 'after25' && (trState === 'GreenLightChangeTriggered' || trState === 'GreenLight')) {
+        trState = 'YellowLight';
+        trElapsed = 0;
+        logTo('sm-console', 't-amber', '[after(25s)]', `${trVer==='a'?'GreenLightChangeTriggered':'GreenLight'} ──▶ YellowLight`);
+      } else if (evt === 'after5' && trState === 'YellowLight') {
+        trState = 'RedLight';
+        trElapsed = 0;
+        logTo('sm-console', 't-rose', '[after(5s)]', 'YellowLight ──▶ RedLight');
+      } else {
+        showToast('Event not valid in current state');
+      }
+      renderSM();
+    }
+
+    function fireMusic(evt) {
+      if (evt === 'press' && musicState === 'Waiting') {
+        musicState = 'Propose';
+        logTo('sm-console', 't-amber', '[1. exit/]', 'Waiting for User Input → thanks');
+        logTo('sm-console', 't-blue', '[2. transition]', 'press button → Entering ProposeSelection');
+      } else if (evt === 'choose' && musicState === 'Propose') {
+        musicState = 'Playing';
+        logTo('sm-console', 't-blue', '[1. transition]', 'select track → Entering MusicPlaying');
+        logTo('sm-console', 't-green', '[2. do/]', 'MusicPlaying → play chosen selection');
+      } else if (evt === 'finish' && musicState === 'Playing') {
+        musicState = 'Waiting';
+        logTo('sm-console', 't-rose', '[1. do/ ended]', 'MusicPlaying stopped');
+        logTo('sm-console', 't-green', '[2. entry/]', 'Waiting for User Input → welcome');
+      }
+      renderSM();
+    }
+
+    function playTTT(i) {
+      if (tttBoard[i] || !['XTurn', 'OTurn'].includes(tttState)) return;
+      const mark = tttState === 'XTurn' ? 'X' : 'O';
+      tttBoard[i] = mark;
+      const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      const prev = tttState;
+      if (wins.some(([a,b,c]) => tttBoard[a]===mark && tttBoard[b]===mark && tttBoard[c]===mark)) {
+        tttState = mark === 'X' ? 'XWin' : 'OWin';
+      } else if (tttBoard.every(c => c)) {
+        tttState = 'Tie';
+      } else {
+        tttState = mark === 'X' ? 'OTurn' : 'XTurn';
+      }
+      logTo('sm-console', 't-blue', `[${mark} -> cell ${i+1}]`, `${prev} ──▶ ${tttState}`);
+      renderSM();
+    }
+
+    function resetTTT() {
+      tttBoard = Array(9).fill('');
+      tttState = 'XTurn';
+      document.getElementById('sm-console').innerHTML = `<div class="console-row"><span class="tag t-blue">[START]</span>Entered initial state XTurn.</div>`;
+      renderSM();
+    }
+
+    function smStateBox(x, y, w, h, title, subs, on) {
+      return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${on ? 'var(--accent-soft)' : 'var(--svg-box-fill)'}" stroke="${on ? 'var(--accent)' : 'var(--svg-box-stroke)'}" stroke-width="${on ? 2.5 : 1.6}"/>
+        <text x="${x + w / 2}" y="${y + (subs ? 20 : h / 2 + 4)}" text-anchor="middle" fill="${on ? 'var(--accent)' : 'var(--svg-text)'}" font-size="12" font-weight="700">${title}</text>
+        ${subs ? `<line x1="${x}" y1="${y + 27}" x2="${x + w}" y2="${y + 27}" stroke="var(--border-strong)"/>${subs.map((s, i) => `<text x="${x + 10}" y="${y + 42 + i * 15}" fill="var(--svg-text-sub)" font-size="10.5" font-family="monospace">${s}</text>`).join('')}` : ''}`;
+    }
+
+    function renderSM() {
+      const tb = document.getElementById('sm-toolbar');
+      const stg = document.getElementById('sm-svg-stage');
+      const ins = document.getElementById('sm-inspector');
+
+      if (smMode === 'traffic') {
+        tb.innerHTML = `
+          <button class="btn sm ${trVer==='a'?'active':''}" onclick="setTrafficVer('a')">Version (a) Triggered</button>
+          <button class="btn sm ${trVer==='b'?'active':''}" onclick="setTrafficVer('b')">Version (b) Fixed Timer</button>
+          <span style="color:var(--border-strong)">|</span>
+          <button class="btn sm emerald" ${trState!=='RedLight'?'disabled':''} onclick="fireTraffic('after30')">after(30s)</button>
+          ${trVer==='a' ? `<button class="btn sm amber" ${trState!=='GreenLightNoTrigger'?'disabled':''} onclick="fireTraffic('vehicle')">vehicleWaitingToTurn</button>` : ''}
+          <button class="btn sm amber" ${!(trState==='GreenLightChangeTriggered'||trState==='GreenLight')?'disabled':''} onclick="fireTraffic('after25')">after(25s)</button>
+          <button class="btn sm rose" ${trState!=='YellowLight'?'disabled':''} onclick="fireTraffic('after5')">after(5s)</button>`;
+
+        if (trVer === 'a') {
+          stg.innerHTML = `<svg viewBox="0 0 540 345">
+            <defs><marker id="sm-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><polyline points="1,1 9,5 1,9" fill="none" stroke="var(--svg-line)" stroke-width="1.8"/></marker></defs>
+            <circle cx="38" cy="306" r="10" fill="var(--svg-text)"/>
+            <line x1="48" y1="306" x2="106" y2="306" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-a)"/>
+            ${smStateBox(110, 20, 232, 42, 'GreenLightNoTrigger', null, trState==='GreenLightNoTrigger')}
+            ${smStateBox(110, 110, 232, 42, 'GreenLightChangeTriggered', null, trState==='GreenLightChangeTriggered')}
+            ${smStateBox(110, 200, 232, 42, 'YellowLight', null, trState==='YellowLight')}
+            ${smStateBox(110, 285, 232, 42, 'RedLight', null, trState==='RedLight')}
+            <line x1="226" y1="62" x2="226" y2="106" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-a)"/>
+            <text x="236" y="88" fill="var(--amber)" font-size="11" font-weight="600">vehicleWaitingToTurn</text>
+            <line x1="226" y1="152" x2="226" y2="196" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-a)"/>
+            <text x="236" y="178" fill="var(--accent)" font-size="11" font-weight="600">after(25s)</text>
+            <line x1="226" y1="242" x2="226" y2="281" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-a)"/>
+            <text x="236" y="266" fill="var(--accent)" font-size="11" font-weight="600">after(5s)</text>
+            <path d="M 342 306 L 454 306 L 454 41 L 346 41" fill="none" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-a)"/>
+            <text x="462" y="178" fill="var(--emerald)" font-size="11" font-weight="600">after(30s)</text>
+          </svg>`;
+        } else {
+          stg.innerHTML = `<svg viewBox="0 0 540 280">
+            <defs><marker id="sm-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><polyline points="1,1 9,5 1,9" fill="none" stroke="var(--svg-line)" stroke-width="1.8"/></marker></defs>
+            <circle cx="48" cy="234" r="10" fill="var(--svg-text)"/>
+            <line x1="58" y1="234" x2="124" y2="234" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-b)"/>
+            ${smStateBox(128, 24, 210, 44, 'GreenLight', null, trState==='GreenLight')}
+            ${smStateBox(128, 120, 210, 44, 'YellowLight', null, trState==='YellowLight')}
+            ${smStateBox(128, 212, 210, 44, 'RedLight', null, trState==='RedLight')}
+            <line x1="233" y1="68" x2="233" y2="116" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-b)"/>
+            <text x="243" y="96" fill="var(--accent)" font-size="11" font-weight="600">after(25s)</text>
+            <line x1="233" y1="164" x2="233" y2="208" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-b)"/>
+            <text x="243" y="190" fill="var(--accent)" font-size="11" font-weight="600">after(5s)</text>
+            <path d="M 338 234 L 442 234 L 442 46 L 342 46" fill="none" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-b)"/>
+            <text x="450" y="146" fill="var(--emerald)" font-size="11" font-weight="600">after(30s)</text>
+          </svg>`;
+        }
+
+        const rOn = trState === 'RedLight', yOn = trState === 'YellowLight', gOn = trState.startsWith('Green');
+        ins.innerHTML = `<div style="display:flex;align-items:center;gap:16px;">
+          <div class="traffic-box"><div class="lamp red ${rOn?'on':''}"></div><div class="lamp yellow ${yOn?'on':''}"></div><div class="lamp green ${gOn?'on':''}"></div></div>
+          <div><h4>Active State: ${trState}</h4><p>Fire the enabled transition trigger in the toolbar above to advance the automaton.</p></div>
+        </div>`;
+      } else if (smMode === 'music') {
+        tb.innerHTML = `
+          <button class="btn sm primary" ${musicState!=='Waiting'?'disabled':''} onclick="fireMusic('press')">Trigger: press button</button>
+          <button class="btn sm emerald" ${musicState!=='Propose'?'disabled':''} onclick="fireMusic('choose')">Trigger: select track</button>
+          <button class="btn sm rose" ${musicState!=='Playing'?'disabled':''} onclick="fireMusic('finish')">Trigger: playback done</button>`;
+
+        stg.innerHTML = `<svg viewBox="0 0 640 168">
+          <defs><marker id="sm-m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><polyline points="1,1 9,5 1,9" fill="none" stroke="var(--svg-line)" stroke-width="1.8"/></marker></defs>
+          <circle cx="24" cy="84" r="9" fill="var(--svg-text)"/>
+          <line x1="33" y1="84" x2="54" y2="84" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-m)"/>
+          ${smStateBox(58, 40, 176, 86, 'Waiting for User Input', ['entry / welcome', 'exit / thanks'], musicState==='Waiting')}
+          ${smStateBox(284, 58, 128, 50, 'ProposeSelection', null, musicState==='Propose')}
+          ${smStateBox(458, 40, 166, 86, 'MusicPlaying', ['do / play chosen', '     selection'], musicState==='Playing')}
+          <line x1="234" y1="84" x2="280" y2="84" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-m)"/>
+          <text x="257" y="75" text-anchor="middle" fill="var(--amber)" font-size="10">press</text>
+          <line x1="412" y1="84" x2="454" y2="84" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-m)"/>
+          <text x="433" y="75" text-anchor="middle" fill="var(--amber)" font-size="10">select</text>
+          <path d="M 541 126 L 541 152 L 146 152 L 146 130" fill="none" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-m)"/>
+          <text x="344" y="146" text-anchor="middle" fill="var(--svg-text-sub)" font-size="10.5">playback done</text>
+        </svg>`;
+
+        ins.innerHTML = `<h4>Current State: ${musicState === 'Waiting' ? 'Waiting for User Input' : (musicState === 'Propose' ? 'ProposeSelection' : 'MusicPlaying')}</h4>
+          <p>Watch the console below to verify the exact UML firing sequence: <span class="code-inline">exit/</span> → transition → <span class="code-inline">entry/</span> → <span class="code-inline">do/</span>.</p>`;
+      } else {
+        tb.innerHTML = `<span style="font-size:0.83rem;color:var(--text-secondary)">Click cells on the 3×3 board on the right to transition the UML state machine live.</span>
+          <button class="btn sm" onclick="resetTTT()">Reset Game</button>`;
+
+        const endN = (cx, cy, lbl, on) => `
+          <circle cx="${cx}" cy="${cy}" r="15" fill="${on ? 'var(--emerald-soft)' : 'none'}" stroke="${on ? 'var(--emerald)' : 'var(--svg-box-stroke)'}" stroke-width="2"/>
+          <circle cx="${cx}" cy="${cy}" r="8" fill="${on ? 'var(--emerald)' : 'var(--svg-text)'}"/>
+          <text x="${cx}" y="${cy - 20}" text-anchor="middle" fill="${on ? 'var(--emerald)' : 'var(--svg-text)'}" font-size="12" font-weight="700">${lbl}</text>`;
+
+        stg.innerHTML = `<svg viewBox="0 0 520 250">
+          <defs><marker id="sm-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><polyline points="1,1 9,5 1,9" fill="none" stroke="var(--svg-line)" stroke-width="1.8"/></marker></defs>
+          <circle cx="38" cy="58" r="10" fill="var(--svg-text)"/>
+          <line x1="48" y1="58" x2="108" y2="58" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-t)"/>
+          ${smStateBox(112, 36, 120, 44, 'XTurn', null, tttState==='XTurn')}
+          ${smStateBox(112, 174, 120, 44, 'OTurn', null, tttState==='OTurn')}
+          <line x1="152" y1="80" x2="152" y2="170" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-t)"/>
+          <line x1="192" y1="174" x2="192" y2="84" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-t)"/>
+          <line x1="232" y1="58" x2="416" y2="58" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-t)"/>
+          <line x1="232" y1="70" x2="416" y2="122" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-t)"/>
+          <line x1="232" y1="186" x2="416" y2="134" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-t)"/>
+          <line x1="232" y1="196" x2="416" y2="196" stroke="var(--svg-line)" stroke-width="1.6" marker-end="url(#sm-t)"/>
+          ${endN(438, 58, 'XWin', tttState==='XWin')}
+          ${endN(438, 128, 'Tie', tttState==='Tie')}
+          ${endN(438, 196, 'OWin', tttState==='OWin')}
+        </svg>`;
+
+        ins.innerHTML = `<h4>State: ${tttState}</h4>
+          <p style="font-size:0.81rem;">${['XWin','OWin','Tie'].includes(tttState) ? 'Final state reached! Click Reset Game to play again.' : `Click an empty square to play ${tttState==='XTurn'?'X':'O'}.`}</p>
+          <div class="ttt-board">
+            ${tttBoard.map((c, idx) => `<button class="ttt-cell ${c.toLowerCase()}" ${c || !['XTurn','OTurn'].includes(tttState) ? 'disabled' : ''} onclick="playTTT(${idx})">${c}</button>`).join('')}
+          </div>`;
+      }
+    }
+
+    /* ========================================================================
+       MODULE 6: ACTIVITY DIAGRAMS
+       ======================================================================== */
+    let actOn = new Set();
+
+    function resetActSim() {
+      actOn = new Set();
+      renderActSVG();
+      document.getElementById('act-console').innerHTML = `<div class="console-row"><span class="tag t-blue">[READY]</span>Configure guards and click Run Simulation.</div>`;
+    }
+
+    function runActSim() {
+      const pre = document.getElementById('act-prereq').checked;
+      const perm = document.getElementById('act-perm').checked;
+      const notFull = document.getElementById('act-notfull').checked;
+      actOn = new Set(['start', 'receive', 'fork', 'prereq', 'verify']);
+      const logs = [
+        ['t-blue', '[START]', 'CourseSection receives course registration request.'],
+        ['t-indigo', '[FORK]', 'Spawned 2 concurrent threads: Check prerequisites & Verify course not full.']
+      ];
+      let lOk = false, rOk = false;
+      if (pre) { actOn.add('preOk'); lOk = true; logs.push(['t-green', '[THREAD 1]', '[hasPrereqs] TRUE → Arrived at Join bar.']); }
+      else {
+        actOn.add('permBox');
+        if (perm) { actOn.add('permOk'); lOk = true; logs.push(['t-amber', '[THREAD 1]', '[doesNotHavePrereqs] → [hasPermission] TRUE → Arrived at Join bar.']); }
+        else { actOn.add('permFail'); logs.push(['t-rose', '[THREAD 1]', '[doesNotHavePrereqs] → [noPermission] → Terminated early.']); }
+      }
+      if (notFull) { actOn.add('nfOk'); rOk = true; logs.push(['t-green', '[THREAD 2]', '[notFull] TRUE → Arrived at Join bar.']); }
+      else { actOn.add('fullFail'); logs.push(['t-rose', '[THREAD 2]', '[full] TRUE → Course full; Terminated early.']); }
+
+      if (lOk && rOk) {
+        actOn.add('join'); actOn.add('complete'); actOn.add('end');
+        logs.push(['t-green', '[JOIN]', 'Both threads synchronized → Complete registration → End.']);
+      } else {
+        logs.push(['t-rose', '[ABORT]', 'Join barrier not satisfied — registration did not complete.']);
+      }
+      renderActSVG();
+      document.getElementById('act-console').innerHTML = logs.map(([c, t, m]) => `<div class="console-row"><span class="tag ${c}">${t}</span>${m}</div>`).join('');
+    }
+
+    function renderActSVG() {
+      const lanes = document.getElementById('act-lanes').checked;
+      const on = id => actOn.has(id);
+      const bx = (x, y, w, h, lines, id) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="11" fill="${on(id)?'var(--accent-soft)':'var(--svg-box-fill)'}" stroke="${on(id)?'var(--accent)':'var(--svg-box-stroke)'}" stroke-width="${on(id)?2.3:1.6}"/>${lines.map((l,i)=>`<text x="${x+w/2}" y="${y+h/2+(i-(lines.length-1)/2)*13+4}" text-anchor="middle" fill="${on(id)?'var(--accent)':'var(--svg-text)'}" font-size="11" font-weight="700">${l}</text>`).join('')}`;
+      const dm = (cx, cy, id) => `<polygon points="${cx},${cy-10} ${cx+10},${cy} ${cx},${cy+10} ${cx-10},${cy}" fill="var(--svg-box-fill)" stroke="${on(id)?'var(--amber)':'var(--svg-box-stroke)'}" stroke-width="1.7"/>`;
+      const be = (cx, cy, id, fail) => { const c = on(id) ? (fail ? 'var(--rose)' : 'var(--emerald)') : 'var(--svg-box-stroke)'; return `<circle cx="${cx}" cy="${cy}" r="10" fill="none" stroke="${c}" stroke-width="1.8"/><circle cx="${cx}" cy="${cy}" r="5.5" fill="${c}"/>`; };
+
+      const laneBg = lanes ? `<rect x="8" y="8" width="322" height="446" fill="var(--accent-soft)" fill-opacity="0.22" stroke="var(--border-strong)"/>
+        <rect x="330" y="8" width="282" height="446" fill="var(--indigo-soft)" fill-opacity="0.22" stroke="var(--border-strong)"/>
+        <line x1="8" y1="36" x2="612" y2="36" stroke="var(--border-strong)"/>
+        <text x="169" y="27" text-anchor="middle" fill="var(--accent)" font-size="12.5" font-weight="700">Student</text>
+        <text x="471" y="27" text-anchor="middle" fill="var(--indigo)" font-size="12.5" font-weight="700">CourseSection</text>` : '';
+
+      document.getElementById('act-svg-stage').innerHTML = `<svg viewBox="0 0 620 462">
+        <defs><marker id="ac-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><polyline points="1,1 9,5 1,9" fill="none" stroke="var(--svg-line)" stroke-width="1.8"/></marker></defs>
+        ${laneBg}
+        <circle cx="360" cy="70" r="9" fill="${on('start')?'var(--accent)':'var(--svg-text)'}"/>
+        <line x1="369" y1="70" x2="400" y2="70" stroke="var(--svg-line)" stroke-width="1.5" marker-end="url(#ac-a)"/>
+        ${bx(404, 48, 174, 42, ['Receive course', 'registration request'], 'receive')}
+        <line x1="491" y1="90" x2="491" y2="114" stroke="var(--svg-line)" stroke-width="1.5" marker-end="url(#ac-a)"/>
+        <rect x="168" y="116" width="362" height="6" rx="2" fill="${on('fork')?'var(--accent)':'var(--svg-text)'}"/>
+
+        <line x1="208" y1="122" x2="208" y2="148" stroke="var(--svg-line)" stroke-width="1.5" marker-end="url(#ac-a)"/>
+        ${bx(140, 152, 136, 40, ['Check', 'prerequisites'], 'prereq')}
+        <line x1="208" y1="192" x2="208" y2="212" stroke="var(--svg-line)" stroke-width="1.5" marker-end="url(#ac-a)"/>
+        ${dm(208, 224, 'prereq')}
+
+        <path d="M 218 224 L 302 224 L 302 330" fill="none" stroke="${on('preOk')?'var(--emerald)':'var(--svg-line)'}" stroke-width="${on('preOk')?2.3:1.5}" marker-end="url(#ac-a)"/>
+        <text x="260" y="216" text-anchor="middle" fill="var(--emerald)" font-size="10" font-weight="600">[hasPrereqs]</text>
+
+        <path d="M 198 224 L 90 224 L 90 250" fill="none" stroke="${on('permBox')?'var(--amber)':'var(--svg-line)'}" stroke-width="${on('permBox')?2.3:1.5}" marker-end="url(#ac-a)"/>
+        <text x="130" y="216" text-anchor="middle" fill="var(--amber)" font-size="10" font-weight="600">[doesNotHavePrereqs]</text>
+
+        ${bx(30, 254, 120, 40, ['Check special', 'permission'], 'permBox')}
+        <line x1="150" y1="274" x2="184" y2="274" stroke="var(--svg-line)" stroke-width="1.5" marker-end="url(#ac-a)"/>
+        ${dm(196, 274, 'permBox')}
+
+        <path d="M 206 274 L 302 274" fill="none" stroke="${on('permOk')?'var(--emerald)':'var(--svg-line)'}" stroke-width="${on('permOk')?2.3:1.5}"/>
+        <text x="254" y="267" text-anchor="middle" fill="var(--emerald)" font-size="10" font-weight="600">[hasPermission]</text>
+
+        <line x1="196" y1="284" x2="196" y2="318" stroke="${on('permFail')?'var(--rose)':'var(--svg-line)'}" stroke-width="${on('permFail')?2.3:1.5}" marker-end="url(#ac-a)"/>
+        <text x="150" y="310" fill="var(--rose)" font-size="10" font-weight="600">[noPermission]</text>
+        ${be(196, 334, 'permFail', true)}
+
+        <line x1="470" y1="122" x2="470" y2="148" stroke="var(--svg-line)" stroke-width="1.5" marker-end="url(#ac-a)"/>
+        ${bx(402, 152, 136, 40, ['Verify course', 'not full'], 'verify')}
+        <line x1="470" y1="192" x2="470" y2="228" stroke="var(--svg-line)" stroke-width="1.5" marker-end="url(#ac-a)"/>
+        ${dm(470, 240, 'verify')}
+
+        <path d="M 460 240 L 420 240 L 420 330" fill="none" stroke="${on('nfOk')?'var(--emerald)':'var(--svg-line)'}" stroke-width="${on('nfOk')?2.3:1.5}" marker-end="url(#ac-a)"/>
+        <text x="424" y="233" text-anchor="middle" fill="var(--emerald)" font-size="10" font-weight="600">[notFull]</text>
+
+        <path d="M 480 240 L 542 240 L 542 276" fill="none" stroke="${on('fullFail')?'var(--rose)':'var(--svg-line)'}" stroke-width="${on('fullFail')?2.3:1.5}" marker-end="url(#ac-a)"/>
+        <text x="518" y="233" text-anchor="middle" fill="var(--rose)" font-size="10" font-weight="600">[full]</text>
+        ${be(542, 292, 'fullFail', true)}
+
+        <rect x="268" y="334" width="190" height="6" rx="2" fill="${on('join')?'var(--emerald)':'var(--svg-text)'}"/>
+        <line x1="363" y1="340" x2="363" y2="364" stroke="${on('complete')?'var(--emerald)':'var(--svg-line)'}" stroke-width="1.7" marker-end="url(#ac-a)"/>
+        ${bx(288, 368, 150, 38, ['Complete registration'], 'complete')}
+        <line x1="363" y1="406" x2="363" y2="424" stroke="var(--svg-line)" stroke-width="1.5" marker-end="url(#ac-a)"/>
+        ${be(363, 440, 'end', false)}
+      </svg>`;
+    }
+
+    // Concurrency Visualizer
+    let cMode = 'fork', cA = false, cB = false, cOut = false;
+
+    function setConc(m) {
+      cMode = m; cA = false; cB = false; cOut = false;
+      ['fork', 'join', 'rend'].forEach(k => document.getElementById('btn-c-' + k).classList.toggle('active', (k==='rend'?'rendezvous':k) === m));
+      renderConc();
+    }
+
+    function hitThread(w) {
+      if (cMode === 'fork') { cA = true; cOut = true; }
+      else { if (w === 'A') cA = true; if (w === 'B') cB = true; if (cA && cB) cOut = true; }
+      renderConc();
+    }
+
+    function renderConc() {
+      document.getElementById('conc-toolbar').innerHTML = cMode === 'fork'
+        ? `<button class="btn sm emerald" onclick="hitThread('A')">Trigger Incoming Thread</button><button class="btn sm" onclick="setConc('fork')">Reset</button>`
+        : `<button class="btn sm primary" ${cA?'disabled':''} onclick="hitThread('A')">Complete Thread A</button>
+           <button class="btn sm primary" ${cB?'disabled':''} onclick="hitThread('B')">Complete Thread B</button>
+           <button class="btn sm" onclick="setConc('${cMode}')">Reset</button>`;
+
+      const wait = cMode !== 'fork' && ((cA && !cB) || (!cA && cB));
+      const barCol = cOut ? 'var(--emerald)' : (wait ? 'var(--amber)' : 'var(--svg-text)');
+      let inL = '', outL = '';
+      if (cMode === 'fork') {
+        inL = `<line x1="210" y1="20" x2="210" y2="84" stroke="${cA?'var(--accent)':'var(--svg-line)'}" stroke-width="${cA?2.8:1.8}" marker-end="url(#cn-a)"/><text x="220" y="54" fill="var(--svg-text-sub)" font-size="11">Incoming</text>`;
+        outL = `<line x1="140" y1="98" x2="140" y2="164" stroke="${cOut?'var(--emerald)':'var(--svg-line)'}" stroke-width="${cOut?2.8:1.8}" marker-end="url(#cn-a)"/><text x="140" y="182" text-anchor="middle" fill="var(--svg-text-sub)" font-size="11">Thread 1</text>
+                <line x1="280" y1="98" x2="280" y2="164" stroke="${cOut?'var(--emerald)':'var(--svg-line)'}" stroke-width="${cOut?2.8:1.8}" marker-end="url(#cn-a)"/><text x="280" y="182" text-anchor="middle" fill="var(--svg-text-sub)" font-size="11">Thread 2</text>`;
+      } else if (cMode === 'join') {
+        inL = `<line x1="140" y1="22" x2="140" y2="84" stroke="${cA?'var(--accent)':'var(--svg-line)'}" stroke-width="${cA?2.8:1.8}" marker-end="url(#cn-a)"/><text x="140" y="15" text-anchor="middle" fill="${cA?'var(--accent)':'var(--svg-text-sub)'}" font-size="11" font-weight="600">Thread A ${cA?'✓':''}</text>
+               <line x1="280" y1="22" x2="280" y2="84" stroke="${cB?'var(--accent)':'var(--svg-line)'}" stroke-width="${cB?2.8:1.8}" marker-end="url(#cn-a)"/><text x="280" y="15" text-anchor="middle" fill="${cB?'var(--accent)':'var(--svg-text-sub)'}" font-size="11" font-weight="600">Thread B ${cB?'✓':''}</text>`;
+        outL = `<line x1="210" y1="98" x2="210" y2="164" stroke="${cOut?'var(--emerald)':'var(--svg-line)'}" stroke-width="${cOut?2.8:1.8}" marker-end="url(#cn-a)"/><text x="210" y="182" text-anchor="middle" fill="${cOut?'var(--emerald)':'var(--svg-text-sub)'}" font-size="11" font-weight="600">Synchronized Thread</text>`;
+      } else {
+        inL = `<line x1="140" y1="22" x2="140" y2="84" stroke="${cA?'var(--accent)':'var(--svg-line)'}" stroke-width="${cA?2.8:1.8}" marker-end="url(#cn-a)"/><text x="140" y="15" text-anchor="middle" fill="${cA?'var(--accent)':'var(--svg-text-sub)'}" font-size="11" font-weight="600">Thread A ${cA?'✓':''}</text>
+               <line x1="280" y1="22" x2="280" y2="84" stroke="${cB?'var(--accent)':'var(--svg-line)'}" stroke-width="${cB?2.8:1.8}" marker-end="url(#cn-a)"/><text x="280" y="15" text-anchor="middle" fill="${cB?'var(--accent)':'var(--svg-text-sub)'}" font-size="11" font-weight="600">Thread B ${cB?'✓':''}</text>`;
+        outL = `<line x1="140" y1="98" x2="140" y2="164" stroke="${cOut?'var(--emerald)':'var(--svg-line)'}" stroke-width="${cOut?2.8:1.8}" marker-end="url(#cn-a)"/><text x="140" y="182" text-anchor="middle" fill="${cOut?'var(--emerald)':'var(--svg-text-sub)'}" font-size="11" font-weight="600">Outgoing 1</text>
+                <line x1="280" y1="98" x2="280" y2="164" stroke="${cOut?'var(--emerald)':'var(--svg-line)'}" stroke-width="${cOut?2.8:1.8}" marker-end="url(#cn-a)"/><text x="280" y="182" text-anchor="middle" fill="${cOut?'var(--emerald)':'var(--svg-text-sub)'}" font-size="11" font-weight="600">Outgoing 2</text>`;
+      }
+
+      document.getElementById('conc-svg-stage').innerHTML = `<svg viewBox="0 0 420 196">
+        <defs><marker id="cn-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><polyline points="1,1 9,5 1,9" fill="none" stroke="var(--svg-line)" stroke-width="1.8"/></marker></defs>
+        ${inL}
+        <rect x="90" y="88" width="240" height="8" rx="3" fill="${barCol}"/>
+        ${wait ? `<rect x="142" y="66" width="136" height="18" rx="4" fill="var(--amber)"/><text x="210" y="79" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="700">WAIT CONDITION</text>` : ''}
+        ${outL}
+      </svg>`;
+
+      document.getElementById('conc-inspector').innerHTML = wait
+        ? `<h4 style="color:var(--amber)">Wait Condition Active</h4><p>One thread arrived at the <strong>${cMode.toUpperCase()}</strong> bar, but execution is blocked until ALL incoming threads arrive. Complete the remaining thread to release the barrier.</p>`
+        : (cOut
+          ? `<h4 style="color:var(--emerald)">Barrier Released</h4><p>${cMode==='fork'?'Fork split 1 incoming thread into 2 concurrent threads.':(cMode==='join'?'Join synchronized both incoming threads into 1 outgoing thread.':'Rendezvous synchronized both incoming threads and released both outgoing threads simultaneously.')}</p>`
+          : `<h4>Mode: ${cMode.toUpperCase()}</h4><p>Use the buttons above to complete incoming threads and inspect synchronization semantics.</p>`);
+    }
+
+    /* ========================================================================
+       SELF-CHECK QUIZ ENGINE (ALL 6 MODULES)
+       ======================================================================== */
+    const quizzes = {
+      usecase: [
+        { q: '1. In the File Open diagram, which direction does the «extend» arrow point between "Open file by typing name" (base) and "Attempt to open file that does not exist" (exception)?', opts: ['From the base use case to the exception use case', 'From the exception use case TO the base use case', 'Bi-directionally using solid lines', 'From the actor directly to the exception use case'], ans: 1, exp: '«extend» always points FROM the extending (optional/exceptional) use case TO the base use case.' },
+        { q: '2. What does actor generalization from "System Administrator" to "Ordinary User" mean?', opts: ['Ordinary User inherits administrative rights', 'System Administrator can perform all use cases of Ordinary User plus its own', 'They cannot share any use cases', 'It denotes an «include» dependency'], ans: 1, exp: 'The specialized actor inherits all communication relationships of the general actor.' },
+        { q: '3. In UC1: PayVAT, how do Preconditions differ from Postconditions?', opts: ['Preconditions list actors; Postconditions list exceptions', 'Preconditions state what must hold BEFORE execution; Postconditions state the guaranteed state AFTER execution', 'Preconditions are optional loops; Postconditions are branches', 'They are synonymous'], ans: 1, exp: 'Preconditions define the required starting state, whereas Postconditions specify the resulting state upon completion.' }
+      ],
+      package: [
+        { q: '1. What does a dashed dependency arrow A - - -> B signify in a Package Diagram?', opts: ['B depends on A', 'A depends on functionality provided by B, so changing B may affect A', 'A and B are subclasses of each other', 'Changing A always breaks B'], ans: 1, exp: 'A - - -> B means A relies on B; therefore modifications to B can propagate upstream to A.' },
+        { q: '2. In the AddressBook MVC architecture (View -> Control -> Model, View -> Model), modifying which package carries the widest potential impact?', opts: ['AddressBookView', 'AddressBookModel', 'No package affects another', 'Only external actors'], ans: 1, exp: 'Both AddressBookControl and AddressBookView depend on AddressBookModel.' }
+      ],
+      class: [
+        { q: '1. In Java, Building creates "livingRoom = new Room();" inside its constructor and provides no getter for livingRoom. Which UML relationship is this?', opts: ['Aggregation (hollow diamond)', 'Composition (filled diamond)', 'Generalization (hollow triangle)', 'Reflexive association'], ans: 1, exp: 'Exclusive internal creation with no shared reference is Composition (filled diamond).' },
+        { q: '2. What does the multiplicity "0, 3..8" mean on BoardOfDirectors?', opts: ['Exactly 3 to 8 members', 'Zero members, or between 3 and 8 members inclusive', 'Any number from 0 through 8 including 1 and 2', 'At least 8 members'], ans: 1, exp: '0, 3..8 permits 0, or any integer from 3 to 8 (excluding 1 and 2).' },
+        { q: '3. Why is "Cashier" modeled as an «interface» rather than a superclass of Employee and ATM?', opts: ['Java lacks inheritance', 'Employee (Person) and ATM (Machine) are conceptually unrelated yet share the same withdraw()/deposit() contract', 'Interfaces enforce Composition', 'ATM cannot define operations'], ans: 1, exp: 'Interfaces allow unrelated classes from separate hierarchies to fulfill the same behavioral role.' }
+      ],
+      sequence: [
+        { q: '1. What must hold for a Sequence Diagram to be consistent with its Class Diagram?', opts: ['Every message sent to an object must match an operation in its class, and the caller must have a navigable path/reference', 'Every class must appear in every sequence diagram', 'Objects cannot be created dynamically', 'Multiplicity must be drawn on lifelines'], ans: 0, exp: 'Messages realize operations defined on the receiving class along valid associations or parameter references.' },
+        { q: '2. Which combined fragment models a single guarded optional block with no else branch?', opts: ['loop', 'opt', 'alt', 'fork'], ans: 1, exp: 'opt [guard] models an optional interaction; alt models multiple mutually exclusive branches.' },
+        { q: '3. What does an activation bar (vertical rectangle on a lifeline) represent?', opts: ['A package dependency', 'The duration during which a method is actively executing on that object', 'An object deletion', 'A static class attribute'], ans: 1, exp: 'Activation bars visually indicate method execution intervals.' }
+      ],
+      state: [
+        { q: '1. What is the standard UML syntax for a transition label?', opts: ['action / [guard] trigger', 'trigger [guard] / action', '[trigger] action / guard', 'entry / exit / do'], ans: 1, exp: 'UML transitions are labeled as: trigger [guard] / action.' },
+        { q: '2. When entering a state with both entry/ and do/ behaviors, which runs first?', opts: ['do/ runs first', 'entry/ completes first, then do/ begins', 'exit/ runs before entry/', 'They run in random order'], ans: 1, exp: 'entry/ always completes before the do/ activity commences.' },
+        { q: '3. Which symbols denote Initial (Start) and Final (End) states?', opts: ['Hollow diamond and filled diamond', 'Solid black circle (Start) and bull\'s-eye circle-with-ring (End)', 'Dashed box and oval', 'Triangle and solid circle'], ans: 1, exp: 'UML uses a filled circle for Start and a concentric bull\'s-eye for End.' }
+      ],
+      activity: [
+        { q: '1. How does a Join bar differ from a Rendezvous bar?', opts: ['Join has 1 incoming; Rendezvous has 1 outgoing', 'Join has N incoming and 1 outgoing; Rendezvous has N incoming and M outgoing', 'Join has no wait condition', 'They are identical'], ans: 1, exp: 'Both synchronize N incoming threads, but Join merges to 1 outgoing flow while Rendezvous releases M outgoing flows.' },
+        { q: '2. What occurs at a Join bar when Thread A finishes before Thread B?', opts: ['Thread A proceeds immediately', 'A wait condition holds Thread A until Thread B also arrives', 'The workflow restarts', 'Thread A is cancelled'], ans: 1, exp: 'Join enforces synchronization via a wait condition until all incoming transitions arrive.' },
+        { q: '3. Why are Swimlanes used in Activity Diagrams?', opts: ['To show class inheritance', 'To explicitly partition activities by responsible class or object (e.g., Student vs. CourseSection)', 'To replace guards', 'To show timeouts'], ans: 1, exp: 'Swimlanes clarify ownership of each activity across collaborating classes.' }
+      ]
+    };
+
+    function renderQuizzes() {
+      Object.keys(quizzes).forEach(mod => {
+        document.getElementById('quiz-' + mod).innerHTML = quizzes[mod].map((q, qi) => `
+          <div class="quiz-card" id="qc-${mod}-${qi}">
+            <div class="quiz-q">${q.q}</div>
+            <div class="quiz-opts">
+              ${q.opts.map((o, oi) => `<button class="quiz-opt" onclick="pickQuiz('${mod}',${qi},${oi})">${o}</button>`).join('')}
+            </div>
+            <div class="quiz-fb" id="qfb-${mod}-${qi}"></div>
+          </div>`).join('');
+      });
+    }
+
+    function pickQuiz(mod, qi, oi) {
+      const q = quizzes[mod][qi];
+      const card = document.getElementById(`qc-${mod}-${qi}`);
+      const fb = document.getElementById(`qfb-${mod}-${qi}`);
+      card.querySelectorAll('.quiz-opt').forEach((b, idx) => {
+        b.disabled = true;
+        if (idx === q.ans) b.classList.add('correct');
+        else if (idx === oi) b.classList.add('wrong');
+      });
+      const ok = oi === q.ans;
+      fb.className = `quiz-fb show ${ok ? 'ok' : 'err'}`;
+      fb.innerHTML = `<strong>${ok ? 'Correct.' : 'Not quite.'}</strong> ${q.exp}`;
+    }
+
+    /* ========================================================================
+       INITIALIZE WORKBENCH
+       ======================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      renderUCDiagram();
+      renderUCSpec();
+      resetPackages();
+      switchClassDemo('agg');
+      renderClassRows();
+      renderClassBuilder();
+      selectSeq('opt');
+      renderSM();
+      resetActSim();
+      setConc('fork');
+      renderQuizzes();
+    });
+  </script>
+</body>
+</html>
